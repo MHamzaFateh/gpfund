@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "GPFundCalculator",
+    "slug": "GPFundCalculator",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#242424",
+      "resizeMode": "contain"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.GPFundcalculator"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#242424"
+      },
+      "package": "com.GPFundcalculator"
+    },
+    "web": {}
+  }
+}
