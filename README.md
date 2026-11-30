@@ -1,82 +1,19 @@
-# GPFundCalculator Mobile App
+# GP Fund
 
-This is the mobile version of the GPFund Calculator, built with React Native and Expo.
+A React Native and Expo calculator for recording General Provident Fund activity and reviewing statements in Pakistani rupees.
 
-## Getting Started
+## Run locally
 
-### Prerequisites
+Install dependencies with `npm install`. Use `npm run web` to open the app in a browser or `npm start` to start the Expo development server for a mobile device. Scan the displayed QR code with a compatible Expo Go installation. Use `npm run android` or `npm run ios` to target an emulator or simulator.
 
-- Node.js (v14 or higher)
-- npm or yarn
-- Expo Go app installed on your mobile device (iOS or Android)
+## Use the calculator
 
-### Installation
+- **Fund entries** records subscriptions, advances, recoveries, adjustments, and interest changes. Enter a monthly subscription amount or calculate it from a pay grade. Choose full-date entry to paste a column of effective dates.
+- **Statement** accepts an opening balance and shows transaction history by year, month, or selected fiscal year. Enter manual adjustments in the statement table. Export the statement through the browser print dialog or the native share sheet.
+- **Rate schedule** shows the prescribed effective dates and amounts for all 22 pay grades. The grades used in the current entries appear by default.
 
-1. Navigate to the app directory:
-```bash
-cd app
-```
+The calculator keeps entries in memory during the current session.
 
-2. Install dependencies:
-```bash
-npm install
-```
+## Verify a production bundle
 
-### Running the App
-
-1. Start the Expo development server:
-```bash
-npm start
-```
-
-2. Scan the QR code with:
-   - **iOS**: Camera app
-   - **Android**: Expo Go app
-
-Alternatively, you can press:
-- `a` to open on Android emulator
-- `i` to open on iOS simulator
-- `w` to open in web browser
-
-## Features
-
-- Calculate pension amounts based on employee data
-- Support for multiple pension types (super, retiring, invalid, compulsory, deathcase, gratuity, gfaminv)
-- Multiple formula options (F2A, F2B, F3B, F4B, F5B, F6B, F7B)
-- Federal and Provincial government support
-- Restoration and optional pension calculations
-- Time-based pension adjustments with rate changes
-- Mobile-optimized UI with scrollable tables
-
-## Project Structure
-
-- `App.js` - Main application component
-- `utils.js` - Utility functions for pension calculations
-- `app.json` - Expo configuration
-- `package.json` - Dependencies and scripts
-
-## Development
-
-The app uses:
-- React Native for mobile UI
-- Expo for development and deployment
-- React Native Picker for dropdowns
-- React Native ScrollView for scrollable content
-
-## Building for Production
-
-To build standalone apps:
-
-```bash
-# For Android
-expo build:android
-
-# For iOS
-expo build:ios
-```
-
-Or use EAS Build:
-```bash
-npm install -g eas-cli
-eas build
-```
+Run `npx expo export --platform all` to generate web, Android, and iOS bundles.

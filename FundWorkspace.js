@@ -1,0 +1,345 @@
+import React, { useRef, useState } from "react";
+import { Platform, Pressable, SafeAreaView, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Picker } from "@react-native-picker/picker";
+import { StatusBar } from "expo-status-bar";
+import makeStyles from "./fundStyles";
+
+const pages = [["statement", "Statement", "▤"], ["entries", "Fund entries", "⊞"], ["rates", "Rate schedule", "≡"]];
+const views = [["Yearwise", "Yearly"], ["Monthwise", "Monthly"], ["SelectedYear", "Fiscal year"]];
+const groups = ["Subscriptions", "Advances", "Adjustments", "Interest", "All fields"];
+const columns = [
+  ["mydate", "Start date", 110], ["endperiod", "End date", 110],
+  ["openingbalance", "Opening balance", 130], ["Subscription", "Subscription", 130],
+  ["Interest", "Interest", 110], ["closingbalance", "Closing balance", 140],
+  ["manualAdjust", "Manual adjustment", 150], ["Installments Credit", "Recovery credit", 130],
+  ["LS Credit", "Adjustment credit", 135], ["LS Debit", "Advance debit", 130],
+  ["Balance", "Balance", 110], ["Progressive Balance", "Progressive balance", 150],
+  ["InterestRate%", "Interest rate", 110],
+];
+const formatter = new Intl.NumberFormat("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const amount = (value) => value != null && value !== "" && Number.isFinite(Number(value)) ? formatter.format(Number(value)) : "—";
+
+function Button({ s, children, action, label, active, primary, disabled }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label}
+      accessibilityState={{ selected: active, disabled }} disabled={disabled} onPress={action}
+      style={({ pressed }) => [s.button, active && s.active, primary && s.primary, (pressed || disabled) && s.dim]}>
+      <Text style={[s.buttonText, primary && s.white]}>{children}</Text>
+    </Pressable>
+  );
+}
+
+function Field({ s, label, value, change, numeric, cell, ...props }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <TextInput accessibilityLabel={label} value={String(value ?? "")} onChangeText={change}
+      placeholderTextColor={s.muted.color} autoComplete="off"
+      keyboardType={numeric ? (Platform.OS === "ios" ? "numbers-and-punctuation" : "decimal-pad") : "default"}
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+      style={[s.field, cell && s.cellField, focused && s.focused]} {...props} />
+  );
+}
+
+function Select({ s, label, value, change, options }) {
+  return (
+    <View style={s.control}>
+      <Text style={s.label}>{label}</Text>
+      <View style={s.select}>
+        <Picker accessibilityLabel={label} selectedValue={value} onValueChange={change}
+          dropdownIconColor={s.picker.color} style={s.picker}>
+          {options.map(([key, title]) => <Picker.Item key={key} value={key} label={title} color={s.picker.color} />)}
+        </Picker>
+      </View>
+    </View>
+  );
+}
+
+function TableHeader({ s, items }) {
+  return (
+    <View style={s.tableHeader}>
+      {items.map(([label, width]) => <Text key={label} style={[s.columnLabel, { width }]}>{label}</Text>)}
+    </View>
+  );
+}
+
+function PanelTitle({ s, children, detail }) {
+  return (
+    <View style={s.panelHeading}>
+      <Text accessibilityRole="header" style={s.panelTitle}>{children}</Text>
+      {detail && <Text style={s.muted}>{detail}</Text>}
+    </View>
+  );
+}
+
+export default function FundWorkspace({
+  entryColumns, entryCount, fullDate, setFullDate, subscriptionMode, setSubscriptionMode,
+  interestMode, setInterestMode, mode, setMode, fiscalOptions, fiscalYear, setFiscalYear,
+  summaryValues, onSummaryChange, statement, adjustments, onAdjustmentChange,
+  dates, onDateChange, gradeRows, usedGrades, onRateChange, onExport,
+}) {
+  const { width } = useWindowDimensions();
+  const wide = width >= 980;
+  const compact = width < 620;
+  const [page, setPage] = useState("statement");
+  const [dark, setDark] = useState(false);
+  const [group, setGroup] = useState(groups[0]);
+  const [shown, setShown] = useState(8);
+  const [allGrades, setAllGrades] = useState(false);
+  const [showGrades, setShowGrades] = useState(true);
+  const [pinned, setPinned] = useState(true);
+  const scroll = useRef(null);
+  const s = React.useMemo(() => makeStyles(dark, wide, compact), [dark, wide, compact]);
+  const periods = statement.filter((row) => row.mydate);
+  const last = periods[periods.length - 1];
+  const totals = last && statement.find((row) => row.myear === "TOTAL");
+  const split = fullDate ? 2 : 3;
+  const rowNumberWidth = compact ? 45 : 50;
+  const entryWidth = (column) => {
+    if (compact && column.label === "Month") return 62;
+    if (compact && column.label === "Year") return 70;
+    if (compact && column.label === "Effective date") return 117;
+    if (compact && column.label === "Monthly subscription") return fullDate ? 147 : 100;
+    if (compact && column.label === "Pay grade") return 88;
+    return column.width ?? 155;
+  };
+  const statementColumns = compact
+    ? [columns[1], columns[5], ...columns.filter((_, index) => index !== 1 && index !== 5)]
+    : columns;
+  const other = entryColumns.slice(split);
+  const visible = [entryColumns.slice(0, split), other.slice(0, 4), other.slice(4, 6), other.slice(6), entryColumns][groups.indexOf(group)];
+  const grades = gradeRows.filter((row) => allGrades || usedGrades.has(row.id));
+  const navigate = (id) => {
+    setPage(id);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+
+  const brand = (
+    <View style={s.brand}>
+      <View style={s.mark} accessibilityElementsHidden importantForAccessibility="no">
+        {[8, 14, 21].map((height, index) => <View key={height} style={[s.bar, { height, backgroundColor: index === 2 ? "#ead6a1" : "#c6e7ca" }]} />)}
+      </View>
+      <View>
+        <Text style={s.brandTitle}>GP Fund</Text>
+        <Text style={s.muted}>Provident fund calculator</Text>
+      </View>
+    </View>
+  );
+  const navigation = (
+    <View style={s.navigation}>
+      {pages.map(([id, title, icon]) => (
+        <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: page === id }}
+          accessibilityLabel={title} onPress={() => navigate(id)} style={[s.navItem, page === id && s.active]}>
+          <Text style={s.navIcon}>{icon}</Text>
+          <Text style={s.navText}>{title}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={s.safe}>
+      <StatusBar style={dark ? "light" : "dark"} />
+      <View style={s.shell}>
+        {wide && (
+          <View style={s.sidebar}>
+            {brand}
+            <Text style={s.navHeading}>WORKSPACE</Text>
+            {navigation}
+            <View style={s.sidebarFooter}>
+              <Text style={s.label}>General Provident Fund</Text>
+              <Text style={s.muted}>Amounts in Pakistani rupees</Text>
+            </View>
+          </View>
+        )}
+        <View style={s.main}>
+          <View style={s.topbar}>
+            {wide ? <Text style={s.muted}>Workspace  /  <Text style={s.label}>{pages.find(([id]) => id === page)[1]}</Text></Text> : brand}
+            <Button s={s} action={() => setDark(!dark)}>{dark ? "Light mode" : "Dark mode"}</Button>
+          </View>
+          {!wide && navigation}
+          <ScrollView ref={scroll} style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+            {page === "statement" && <>
+              <View style={s.pageHeading}>
+                <View style={s.headingCopy}>
+                  <Text accessibilityRole="header" style={s.title}>Fund statement</Text>
+                  <Text style={s.subtitle}>Review contributions, interest, and running balances.</Text>
+                </View>
+                <Button s={s} primary={Boolean(last)} disabled={!last} action={onExport}>Export PDF</Button>
+              </View>
+              <View style={s.hero}>
+                <View pointerEvents="none" style={s.heroArt}>
+                  {[0, 27, 54].map((inset) => <View key={inset} style={[s.ring, { top: inset, right: inset, bottom: inset, left: inset }]} />)}
+                </View>
+                <View style={s.heroBalance}>
+                  <Text style={s.heroLabel}>CLOSING BALANCE</Text>
+                  <View style={s.balanceLine}>
+                    <Text style={s.currency}>PKR</Text>
+                    <Text selectable style={s.balance}>{amount(last?.closingbalance)}</Text>
+                  </View>
+                  <Text style={s.heroNote}>{last ? `Through ${last.endperiod || last.mydate}` : "Available after you enter fund dates"}</Text>
+                </View>
+                <View style={s.metrics}>
+                  <View style={s.metric}><Text style={s.heroLabel}>SUBSCRIPTIONS</Text><Text style={s.metricValue}>{amount(totals?.Subscription)}</Text></View>
+                  <View style={s.metric}><Text style={s.heroLabel}>INTEREST</Text><Text style={s.metricValue}>{amount(totals?.Interest)}</Text></View>
+                </View>
+              </View>
+              <View style={s.panel}>
+                <PanelTitle s={s}>Opening balance</PanelTitle>
+                <View style={s.controls}>
+                  <View style={s.control}>
+                    <Text style={s.label}>Opening balance (PKR)</Text>
+                    <Field s={s} label="Opening balance" value={summaryValues[4]} change={(value) => onSummaryChange(4, value)} placeholder="0.00" numeric />
+                  </View>
+                  {mode === "SelectedYear" && [["Previous balance", 5], ["Previous interest", 6], ["Balance with interest", 7]].map(([label, index]) => (
+                    <View style={s.control} key={index}>
+                      <Text style={s.label}>{label}</Text>
+                      <Text style={s.readValue}>{amount(last && summaryValues[index])}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+              <View style={s.panel}>
+                <PanelTitle s={s} detail={`${periods.length} ${periods.length === 1 ? "period" : "periods"}`}>Transaction history</PanelTitle>
+                <View style={s.toolbar}>
+                  <View style={s.actions}>
+                    {views.map(([id, title]) => <Button key={id} s={s} active={id === mode} action={() => setMode(id)}>{title}</Button>)}
+                  </View>
+                  {last && <Button s={s} active={pinned} action={() => setPinned(!pinned)}>{pinned ? "Unpin header" : "Pin header"}</Button>}
+                </View>
+                {mode === "SelectedYear" && fiscalOptions.length > 0 && (
+                  <View style={s.controls}>
+                    <Select s={s} label="Fiscal year" value={fiscalYear} change={setFiscalYear} options={fiscalOptions.map((year) => [year, year])} />
+                  </View>
+                )}
+                {last ? <>
+                  <Text style={s.hint}>Scroll sideways for all columns. Edit manual adjustments directly in the table.</Text>
+                  <ScrollView horizontal keyboardShouldPersistTaps="handled">
+                    <View style={s.table}>
+                      <TableHeader s={s} items={statementColumns.map(([, label, size]) => [label, size])} />
+                      <ScrollView nestedScrollEnabled scrollEnabled={pinned} keyboardShouldPersistTaps="handled"
+                        style={pinned ? s.pinned : undefined}>
+                        {periods.map((row, index) => (
+                          <View key={row.mydate + index} style={[s.row, index % 2 === 1 && s.stripe]}>
+                            {statementColumns.map(([id, , size]) => id === "manualAdjust" ? (
+                              <View key={id} style={[s.cellBox, { width: size }]}>
+                                <Field s={s} label={`Adjustment for ${row.mydate}`} value={adjustments[row.mydate] ?? row[id]}
+                                  change={(value) => onAdjustmentChange(row.mydate, value)} numeric cell />
+                              </View>
+                            ) : (
+                              <Text key={id} style={[s.cell, { width: size }, id === "closingbalance" && s.emphasis]}>
+                                {id === "mydate" || id === "endperiod" ? row[id] : id === "InterestRate%" ? `${row[id] ?? 0}%` : amount(row[id])}
+                              </Text>
+                            ))}
+                          </View>
+                        ))}
+                      </ScrollView>
+                    </View>
+                  </ScrollView>
+                </> : (
+                  <View style={s.empty}>
+                    <View style={s.emptyIcon}><Text style={s.navIcon}>▤</Text></View>
+                    <Text style={s.emptyTitle}>Your statement starts here</Text>
+                    <Text style={s.emptyCopy}>Add effective dates and subscription details to see your fund calculations.</Text>
+                    <Button s={s} primary action={() => navigate("entries")}>Enter fund details  →</Button>
+                  </View>
+                )}
+              </View>
+            </>}
+
+            {page === "entries" && <>
+              <View style={s.pageHeading}>
+                <View style={s.headingCopy}>
+                  <Text accessibilityRole="header" style={s.title}>Fund entries</Text>
+                  <Text style={s.subtitle}>Record subscriptions, advances, recoveries, and adjustments.</Text>
+                </View>
+                <Button s={s} action={() => navigate("statement")}>Review statement  →</Button>
+              </View>
+              <View style={s.panel}>
+                <PanelTitle s={s}>Calculation settings</PanelTitle>
+                <View style={s.controls}>
+                  <Select s={s} label="Subscription method" value={subscriptionMode} change={setSubscriptionMode}
+                    options={[["Mannualsubscription", "Manual amount"], ["Autosubscription", "By pay grade"]]} />
+                  <Select s={s} label="Apply interest" value={interestMode} change={setInterestMode}
+                    options={[["Interestyes", "Yes"], ["Interestno", "No"]]} />
+                  <Select s={s} label="Effective date entry" value={String(fullDate)} change={(value) => setFullDate(value === "true")}
+                    options={[["false", "Separate month and year"], ["true", "Full date or paste"]]} />
+                </View>
+              </View>
+              <View style={s.panel}>
+                <PanelTitle s={s} detail={`Rows 1–${shown} of ${entryCount}`}>Entry register</PanelTitle>
+                <View style={s.actions}>
+                  {groups.map((item) => <Button key={item} s={s} active={group === item} action={() => setGroup(item)}>{item}</Button>)}
+                </View>
+                <Text style={s.hint}>
+                  {fullDate && (group === groups[0] || group === "All fields")
+                    ? "Use DD.MM.YYYY. Paste a column of dates into the first relevant row."
+                    : "Use DD.MM.YYYY for dates. Scroll sideways to see all fields in a row."}
+                </Text>
+                <ScrollView key={group} horizontal keyboardShouldPersistTaps="handled">
+                  <View style={s.table}>
+                    <TableHeader s={s} items={[["Row", rowNumberWidth], ...visible.map((column) => [column.label, entryWidth(column)])]} />
+                    {Array.from({ length: shown }, (_, index) => (
+                      <View key={index} style={[s.row, index % 2 === 1 && s.stripe]}>
+                        <Text style={[s.cell, s.rowNumber, { width: rowNumberWidth }]}>{String(index + 1).padStart(2, "0")}</Text>
+                        {visible.map((column) => (
+                          <View key={column.label} style={[s.cellBox, { width: entryWidth(column) }]}>
+                            <Field s={s} cell label={`Row ${index + 1}, ${column.label}`} value={column.values[index]}
+                              change={(value) => column.change(index, value)} numeric={column.numeric}
+                              placeholder={column.placeholder ?? (column.date ? "DD.MM.YYYY" : "—")}
+                              multiline={column.paste} maxLength={column.maxLength ?? (column.date && !column.paste ? 10 : undefined)} />
+                          </View>
+                        ))}
+                      </View>
+                    ))}
+                  </View>
+                </ScrollView>
+                {shown < entryCount && <View style={s.actions}><Button s={s} action={() => setShown(Math.min(shown + 8, entryCount))}>Show more rows</Button></View>}
+              </View>
+            </>}
+
+            {page === "rates" && <>
+              <View style={s.pageHeading}>
+                <View style={s.headingCopy}>
+                  <Text accessibilityRole="header" style={s.title}>Rate schedule</Text>
+                  <Text style={s.subtitle}>Edit the prescribed dates and subscription amounts used for pay grades.</Text>
+                </View>
+              </View>
+              <View style={s.panel}>
+                <PanelTitle s={s}>Prescribed dates and grades</PanelTitle>
+                <View style={s.actions}>
+                  <Button s={s} active={!showGrades} action={() => setShowGrades(!showGrades)}>{showGrades ? "Dates only" : "Show grades"}</Button>
+                  {showGrades && <Button s={s} active={allGrades} action={() => setAllGrades(!allGrades)}>{allGrades ? "Show grades in use" : "Show all 22 grades"}</Button>}
+                </View>
+                <Text style={s.hint}>Keep dates in chronological order. Scroll sideways to see later effective dates.</Text>
+                <ScrollView horizontal keyboardShouldPersistTaps="handled">
+                  <View style={s.table}>
+                    <View style={[s.row, s.tableHeader]}>
+                      <Text style={[s.columnLabel, s.gradeLabel]}>Effective date</Text>
+                      {dates.map((date, index) => (
+                        <View style={s.dateBox} key={index}>
+                          <Field s={s} cell label={`Effective date ${index + 1}`} value={date} maxLength={10} change={(value) => onDateChange(index, value)} />
+                        </View>
+                      ))}
+                    </View>
+                    {showGrades && grades.map((row, index) => (
+                      <View style={[s.row, index % 2 === 1 && s.stripe]} key={row.id}>
+                        <Text style={[s.cell, s.gradeLabel]}>Grade {row.id}</Text>
+                        {row.values.map((value, column) => (
+                          <View style={s.dateBox} key={column}>
+                            <Field s={s} cell label={`Grade ${row.id} rate for ${dates[column]}`} value={value} numeric
+                              change={(text) => onRateChange(column, text, row.setGrade, row.setSubGrade)} />
+                          </View>
+                        ))}
+                      </View>
+                    ))}
+                  </View>
+                </ScrollView>
+                {showGrades && !grades.length && <Text style={s.hint}>Grades entered in the register appear here. Show all grades to browse the full schedule.</Text>}
+              </View>
+            </>}
+          </ScrollView>
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}

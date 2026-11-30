@@ -1,14 +1,10 @@
 {
   "expo": {
-    "name": "GPFundCalculator",
+    "name": "GP Fund",
     "slug": "GPFundCalculator",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "splash": {
-      "backgroundColor": "#242424",
-      "resizeMode": "contain"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -18,10 +14,26 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#242424"
+        "foregroundImage": "./assets/gp-fund-mark.png",
+        "backgroundColor": "#204b38"
       },
       "package": "com.GPFundcalculator"
     },
-    "web": {}
+    "web": {
+      "favicon": "./assets/gp-fund-icon.png"
+    },
+    "plugins": [
+      "expo-sharing",
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/gp-fund-icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#204b38"
+        }
+      ]
+    ],
+    "icon": "./assets/gp-fund-icon.png"
   }
 }

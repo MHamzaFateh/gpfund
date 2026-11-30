@@ -1,15 +1,5 @@
-import React, { useState, useMemo, useEffect, useCallback,useRef } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  Switch,
-} from "react-native";
-import { Picker } from "@react-native-picker/picker";
-import { StatusBar } from "expo-status-bar";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
+import FundWorkspace from "./FundWorkspace";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Alert, Platform } from "react-native";
@@ -19,53 +9,6 @@ import {mymonths,mysub,irate,getvalue,minusonemonth,stdt,formatDateInput,maxdate
 // import { Balance, Filter } from "@mui/icons-material";
 
 export default function PensionApp() {
-  // Dark mode state
-  const [isDarkMode, setIsDarkMode] = useState(true);
-
-  // Theme colors - Government of Pakistan (Green & Golden)
-  const theme = {
-    light: {
-      background: "#f0f8f0", // Light green tint
-      surface: "#ffffff",
-      text: "#1a4d1a", // Dark green text
-      textSecondary: "#2d5a2d", // Medium green
-      border: "#c4d4c4", // Light green border
-      inputBg: "#ffffff",
-      inputBorder: "#8fb88f", // Medium green border
-      headerBg: "#0d4f0d", // Dark green (Pakistan flag green)
-      headerText: "#FFD700", // Golden text
-      cardBg: "#ffffff",
-      shadow: "#000000",
-      readOnlyBg: "#f5f9f5", // Very light green
-      tableHeader: "#1a5f1a", // Medium-dark green
-      tableRow: "#ffffff",
-      tableRowAlt: "#f5f9f5", // Very light green alternate
-    },
-    dark: {
-      background: "#121212", // Dark gray (traditional dark mode)
-      surface: "#1e1e1e", // Dark gray surface
-      // text: "#E0E0E0", // Light gray text
-      text: "#B58100",
-      //#212121", // Light gray text
-      textSecondary: "#B0B0B0", // Medium gray
-      border: "#333333", // Dark gray border
-      inputBg: "#1e1e1e", // Dark gray input
-      inputBorder: "#404040", // Medium gray border
-      headerBg: "#0d4f0d", // Dark green (Pakistan flag green) - keep for theme
-      headerText: "#FFD700", // Golden text
-      cardBg: "#1e1e1e", // Dark gray card
-      shadow: "#000000",
-      readOnlyBg: "#2a2a2a", // Slightly lighter gray
-      tableHeader: "#1a5f1a", // Medium-dark green (accent)
-      tableRow: "#1e1e1e", // Dark gray
-      // tableRow: "#ffffff", // Slightly lighter gray on hover
-      tableRowAlt: "#252525", // Slightly lighter gray alternate
-      // tableRowAlt: "#ffffff", // Very light green alternate
-    },
-  };
-
-  const colors = isDarkMode ? theme.dark : theme.light;
-
   // ---------------- Helpers ----------------
 
   const isValidDateString = (str) => {
@@ -283,7 +226,6 @@ const dateStrToExcelSerial = (dateStr) => {
 }, [entriesCol2[0]]);
 
   // const [entriesCol12, setEntriesCol12] = useState(Array(11).fill(""));
-  const [showDateGradeChart, setShowDateGradeChart] = useState(true);
   const [myc, setMyc] = useState("Yearwise");
   const [govt, setGovt] = useState("Federal");
   const [formula, setFormula] = useState("F2A");
@@ -298,7 +240,6 @@ const dateStrToExcelSerial = (dateStr) => {
   // const [manualAdjustments, setManualAdjustments] = useState({});
   // const [manualAdjust, setmanualAdjust] = useState({});
   const [manualAdjust, setmanualAdjust] = useState({});
-  const treeScrollRef = useRef(null);
 //   const [entriesCol12, setEntriesCol12] = useState(() => {
 //   const initial = Array(30).fill("");
 //   initial[0] = "1";
@@ -376,9 +317,6 @@ const [entriesCol12, setEntriesCol12] = useState(() => {
   const [showCol2, setShowCol2] = useState(false);
   const [showCol3, setShowCol3] = useState(false);
   // const [dateErrors, setDateErrors] = useState({});
-  const [showGrades, setShowGrades] = useState(true);
-  const [showAllGrades, setShowAllGrades] = useState(false);
-  const [freezeTree, setFreezeTree] = useState(true);
 //   const handleChangeCol2 = (i, value) => {
 //   setEntriesCol2(prev => {
 //     if (prev[i] === value) return prev; // prevent useless rerender
@@ -516,7 +454,7 @@ const handlemanualAdjustChange = (dateKey, text) => {
   // const [selectedCol2Date, setSelectedCol2Date] = useState("");
   const [balstore, setBalstore] = useState([]);
   const [mintstore, setMintstore] = useState([]);
-  const [sfyleft, sfyright] = selectedFiscalYear.split("-");
+  const [sfyleft] = selectedFiscalYear.split("-");
   const fdt = stdt(entriesCol2[0]);
   const mxdt = useMemo(() => maxdates(entriesCol2), [entriesCol2]);  
   const fsdt = (!fdt || fdt.length !== 10) ? fdt : fdt;
@@ -547,7 +485,7 @@ const handlemanualAdjustChange = (dateKey, text) => {
     setFiscalOptions(allFiscalYears);
     
     setSelectedFiscalYear(prev =>
-        prev ? prev : allFiscalYears[0] || ""
+        allFiscalYears.includes(prev) ? prev : allFiscalYears[0] || ""
         
       );  
   let totals = {}; 
@@ -559,31 +497,10 @@ const handlemanualAdjustChange = (dateKey, text) => {
   let fsubTotal = 0;  // cumulative sum
   // let mytotal = 0;
   // let fsubTotali = 0;  // cumulative sum+interest
-  const slctdfdt = (`${"01"}.${"07"}.${sfyleft}`);
-  const slctdedt = (`${"01"}.${"06"}.${(sfyright)}`); 
-  const myfdt = myc === "SelectedYear" ? slctdfdt :fsdt;
-  const myedt = myc === "SelectedYear" ? slctdedt : endt;
   const srchdtjune = (`${"01"}.${"06"}.${parseInt(sfyleft)}`);
   const srchdtjuly = (`${"01"}.${"07"}.${parseInt(sfyleft)}`);
   const finalsrchdt = selectedFiscalYear=== fjy ? srchdtjuly:srchdtjune;
-  // (`${"01"}.${"06"}.${parseInt(rfurdig)}`
-  const selstdt = srchdtjuly;
-  const selendt = (`${"01"}.${"06"}.${parseInt(sfyright)}`);
-  // const selendtlast = (`${"30"}.${"06"}.${parseInt(sfyright)}`);
-  const selfsdt = myc === "SelectedYear" ? selstdt :  fsdt;
-  const idxfsdt = monthsArray.indexOf(fsdt);//bigindex
-  const idxendt = monthsArray.indexOf(endt);//bigindex
-  const idxselstdt = monthsArray.indexOf(selstdt);//bigindex
-  const idxselendt = idxselstdt + 11 //monthsArray.indexOf(selendt);//bigindex
-  // const idxselendt = monthsArray.indexOf(selendt);//bigindex
-  const bothidx = myc === "SelectedYear" ? idxselstdt :  idxfsdt;
-  const stopmonth = myc === "SelectedYear" ? selendt :  endt;
-  let stopidx = myc === "SelectedYear" ? idxselendt :  idxendt;
-  
-  // let stopidx = monthsArray.indexOf(stopmonth);
-  if (stopidx === -1) stopidx = monthsArray.length - 1;
-  // i < 24 → skip first 24
-  const predxst= Number(idxselstdt);
+  const idxfsdt = monthsArray.indexOf(fsdt);
   const subarray = [subgrd1,subgrd2,subgrd3,subgrd4,subgrd5,subgrd6,subgrd7,subgrd8,subgrd9,subgrd10,subgrd11,
           subgrd12,subgrd13,subgrd14,subgrd15,subgrd16,subgrd17,subgrd18,subgrd19,subgrd20,subgrd21,subgrd22];
 // acc.length >= 12 → stop after 12 records (24–36)
@@ -591,7 +508,6 @@ const handlemanualAdjustChange = (dateKey, text) => {
 
 const newTree  = monthsArray
        
-      // .slice(bothidx,stopidx+1)
       .reduce((acc, month, i) => {
         
         const realIndex = idxfsdt + i;     
@@ -605,8 +521,6 @@ const newTree  = monthsArray
             entriesCol3
           ); 
         
-        console.log(idxselendt)    
-        console.log(idxendt)
     
     // // MATH UPDATE: Increment addition pool
         //updatedBasicPay = (updatedBasicPay + (Number(calculatedGradeChangeIncmt) || 0) + (Number(finalAnnualIncmt) || 0) + (Number(adjustmannualyinc) || 0));//-(Number(finalAnnualIncmt) || 0);
@@ -779,11 +693,8 @@ const newTree  = monthsArray
 // setMtree(
 //   newTree
 const mtree = newTree
-    .slice(bothidx, stopidx + 1)
-    .map((month,i) => {
-      
-         const realIndex = idxfsdt + i;     
-        
+    .filter((row) => myc !== "SelectedYear" || joinYear(row.mydate) === selectedFiscalYear)
+    .map((month) => {
           const myidx = monthsArray.indexOf(finalsrchdt); 
           const widx = Number(myidx);
           const val = balstore[widx] || 0;
@@ -818,7 +729,7 @@ mtree.push
 
 setMtree(mtree);
 // setMtree(newTree);
-}, [selectedFiscalYear, myc,opt,entriesCol2, entriesCol3,entriesCol4,entriesCol6,entriesCol8,entriesCol10,entriesCol11,entriesCol12,
+}, [selectedFiscalYear, myc,opt, entriesCol2, entriesCol3, entriesCol4, entriesCol5, entriesCol6, entriesCol7, entriesCol8, entriesCol9, entriesCol10, entriesCol11, entriesCol12,
   interestapply,manualAdjust,firstRowVars,secondRowVars,dtlst,subgrd1,
   subgrd2,
   subgrd3,
@@ -842,366 +753,7 @@ setMtree(mtree);
   subgrd21,
   subgrd22]);
 
-const dynamicStyles = useMemo(() => StyleSheet.create({
 
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-
-  header: {
-    backgroundColor: colors.headerBg,
-    paddingTop: 50,
-    paddingBottom: 10,
-    paddingHorizontal: 15,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  headerTitle: {
-    fontSize: 12,
-    fontWeight: "bold",
-    color: colors.headerText,
-  },
-
-  themeToggle: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-
-  themeLabel: {
-    color: colors.headerText,
-    fontSize: 12,
-  },
-
-  scrollContent: {
-    padding: 10,
-    paddingBottom: 20,
-  },
-
-  card: {
-    backgroundColor: colors.cardBg,
-    borderRadius: 8,
-    padding: 10,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-
-  cardTitle: {
-    fontSize: 12,
-    fontWeight: "bold",
-    color: colors.text,
-    marginBottom: 10,
-    borderBottomWidth: 2,
-    borderBottomColor: isDarkMode ? "#FFD700" : "#0d4f0d",
-    paddingBottom: 5,
-  },
-
-  pickerGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 5,
-  },
-
-  pickerWrapper: {
-    flex: 1,
-    minWidth: "18%",
-    marginBottom: 5,
-  },
-
-  pickerLabel: {
-    fontSize: 8,
-    fontWeight: "bold",
-    color: colors.text,
-    marginBottom: 8,
-  },
-
-  picker: {
-    backgroundColor: colors.inputBg,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: 4,
-    height: 30,
-    overflow: "hidden",
-    justifyContent: "center",
-  },
-
-  // INPUT TABLE
-  
-  inputTable: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 6,
-    overflow: "hidden",
-  },
-
-  inputTableHeader: {
-    flexDirection: "row",
-    backgroundColor: isDarkMode ? "#1a5f1a" : "#66BB6A",
-    borderBottomWidth: 1,
-    borderBottomColor: isDarkMode ? "#FFD700" : "#0d4f0d",
-  },
-
-  inputTableHeaderCell: {
-    minWidth: 35,
-    paddingVertical: 3,
-    paddingHorizontal: 2,
-    fontSize: 8,
-    fontWeight: "bold",
-    color: isDarkMode ? "#FFD700" : "#0d4f0d",
-    textAlign: "center",
-    borderRightWidth: 1,
-    borderRightColor: colors.border,
-  },
-
-  inputTableRow: {
-    flexDirection: "row",
-    borderTopColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-    height: 22,
-    maxHeight: 22,
-    width: "100%",
-    overflow: "hidden",
-  },
-
-  inputTableLabel: {
-    fontSize: 8,
-    color: colors.text,
-    borderRightColor: colors.border,
-    backgroundColor: colors.tableRow,
-    height: "100%",
-    padding: 0,
-    margin: 0,
-    textAlignVertical: "center",
-    includeFontPadding: false,
-  },
-
-  inputTableInput: {
-    fontSize: 8,
-    color: colors.text,
-    borderRightColor: colors.border,
-    backgroundColor: colors.inputBg,
-    height: "100%",
-    maxHeight: 25,
-    padding: 0,
-    margin: 0,
-    textAlignVertical: "center",
-    includeFontPadding: false,
-  },
-
-  readOnlyInput: {
-    backgroundColor: colors.readOnlyBg,
-    color: colors.textSecondary,
-  },
-
-  // ALL THREE MAIN TABLES
-
-  table: {
-    borderRadius: 6,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignSelf: "flex-start",
-  },
-
-  tableHeader: {
-    flexDirection: "row",
-    backgroundColor: isDarkMode ? "#1a5f1a" : "#66BB6A",
-    minHeight: 22,
-    alignItems: "stretch",
-  },
-
-  tableHeaderCell: {
-    flexGrow: 1,
-    flexShrink: 0,
-    flexBasis: 0,
-    minWidth: 35,
-    paddingVertical: 3,
-    paddingHorizontal: 2,
-    fontSize: 8,
-    fontWeight: "bold",
-    color: isDarkMode ? "#FFD700" : "#0d4f0d",
-    textAlign: "center",
-    textAlignVertical: "center",
-    borderRightWidth: 1,
-    borderRightColor: colors.border,
-    includeFontPadding: false,
-  },
-  //   gradeLabel: {
-  //   width: 75,
-  //   minWidth: 75,
-  //   height: 22,
-  //   fontSize: 9,
-  //   fontWeight: "bold",
-  //   color: colors.text,
-  //   backgroundColor: colors.tableRow,
-  //   textAlign: "center",
-  //   textAlignVertical: "center",
-  //   includeFontPadding: false,
-  //   paddingVertical: 0,
-  //   paddingHorizontal: 2,
-  //   borderRightWidth: 1,
-  //   borderRightColor: colors.border,
-  // },
-  // tableRow: {
-  //   flexDirection: "row",
-  //   borderTopWidth: 1,
-  //   borderTopColor: colors.border,
-  //   height: 22,
-  //   alignItems: "stretch",
-  // },
-
-  tableCell: {
-    flexGrow: 1,
-    flexShrink: 0,
-    flexBasis: 0,
-    minWidth: 35,
-    height: 22,
-    paddingVertical: 2,
-    paddingHorizontal: 2,
-    fontSize: 8,
-    color: colors.text,
-    textAlign: "center",
-    textAlignVertical: "center",
-    borderRightWidth: 1,
-    borderRightColor: colors.border,
-    backgroundColor: colors.tableRow,
-    includeFontPadding: false,
-  },
-
-  tableInput: {
-    flexGrow: 1,
-    flexShrink: 0,
-    flexBasis: 0,
-    minWidth: 35,
-    height: 22,
-    paddingVertical: 0,
-    paddingHorizontal: 2,
-    fontSize: 8,
-    color: colors.text,
-    textAlign: "center",
-    textAlignVertical: "center",
-    borderRightWidth: 1,
-    borderRightColor: colors.border,
-    backgroundColor: colors.inputBg,
-    includeFontPadding: false,
-  },
-
-  // EXTRA COLUMN STYLES
-
-  dateColumn: {
-    // minWidth: 80,
-    // width: 80,
-    // flexGrow: 0,
-    // flexShrink: 0,
-    width: 52,          // Reduced cell width
-    minWidth: 52,
-    height: 20,         // Reduced cell height
-    fontSize: 8,
-    paddingHorizontal: 1,
-    paddingVertical: 0,
-    marginHorizontal: 0,
-    textAlign: "center",
-    textAlignVertical: "center",
-    includeFontPadding: false,
-    borderWidth: 0.5,
-    borderColor: "#999",
-  },
-   gradeLabel: {
-      width: 52,          // Reduced label width
-      minWidth: 52,
-      height: 20,
-      fontSize: 8,
-      fontWeight: "bold",
-      textAlign: "center",
-      textAlignVertical: "center",
-      includeFontPadding: false,
-      paddingHorizontal: 0,
-      paddingVertical: 0,
-      color: "#000000",           // Black text for clear visibility
-      backgroundColor: "#E0E0E0", // Light grey background
-      borderWidth: 0.5,
-      borderColor: "#777777",
-      opacity: 1,
-        },
-
-    tableRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      height: 20,
-    }, 
-  numberColumn: {
-    minWidth: 45,
-    width: 45,
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-
-  smallColumn: {
-    minWidth: 45,
-    width: 45,
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-
-  amountColumn: {
-    minWidth: 45,
-    width: 45,
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-  compactTreeRow: {
-  flexDirection: "row",
-  alignItems: "center",
-  minHeight: 16,
-  marginVertical: 0,
-  paddingVertical: 0,
-},
-
-compactTreeCell: {
-  width: 48,
-  height: 16,
-  fontSize: 8,
-  lineHeight: 11,
-  paddingHorizontal: 2,
-  paddingVertical: 0,
-  margin: 0,
-  includeFontPadding: false,
-  textAlign: "right",
-  textAlignVertical: "center",
-  borderRightWidth: 0.5,
-  borderBottomWidth: 0.5,
-  borderColor: "#CCCCCC",
-},
-
-compactTreeDate: {
-  width: 58,
-  textAlign: "left",
-},
-
-compactTreeHeader: {
-  height: 19,
-  fontSize: 8,
-  fontWeight: "bold",
-  paddingVertical: 0,
-  includeFontPadding: false,
-  textAlign: "center",
-},
-
-  treeScroll: {
-    maxHeight: 2500,
-  },
-
-}), [colors, isDarkMode]);
 
 // 1. Helper: Extract month (without leading zero) and 4-digit year from dd.mm.yyyy
 const extractMonthAndYear = (dateStr) => {
@@ -1269,7 +821,7 @@ const handlePasteCol2 = (index, text) => {
       const updated = [...prev];
       pastedValues.forEach((date, offset) => {
         const rowIndex = index + offset;
-        if (rowIndex < updated.length) {
+        if (rowIndex < leftLabels.length) {
           updated[rowIndex] = date;
         }
       });
@@ -1281,7 +833,7 @@ const handlePasteCol2 = (index, text) => {
       const updatedMonth = [...prevMonth];
       pastedValues.forEach((date, offset) => {
         const rowIndex = index + offset;
-        if (rowIndex < updatedMonth.length) {
+        if (rowIndex < leftLabels.length) {
           const { month } = extractMonthAndYear(date);
           if (month) updatedMonth[rowIndex] = month;
         }
@@ -1294,7 +846,7 @@ const handlePasteCol2 = (index, text) => {
       const updatedYear = [...prevYear];
       pastedValues.forEach((date, offset) => {
         const rowIndex = index + offset;
-        if (rowIndex < updatedYear.length) {
+        if (rowIndex < leftLabels.length) {
           const { year } = extractMonthAndYear(date);
           if (year) updatedYear[rowIndex] = year;
         }
@@ -1404,14 +956,9 @@ const usedGrades = useMemo(() => {
   );
 }, [entriesCol3]);
 
-// Show only used grades unless expanded
-const visibleGradeRows = showAllGrades
-  ? gradeRows
-  : gradeRows.filter(row => usedGrades.has(row.id));
-
 const generateGPFundPDF = async () => {
   try {
-    if (!Array.isArray(mtree) || mtree.length === 0) {
+    if (!mtree.some((row) => row.mydate)) {
       Alert.alert("No Data", "Calculation Tree is empty.");
       return;
     }
@@ -1440,7 +987,7 @@ const generateGPFundPDF = async () => {
     };
 
     // Map the existing Calculation Tree to PDF rows
-    const statementRows = mtree.map((row) => ({
+    const statementRows = mtree.filter((row) => row.mydate).map((row) => ({
       startDate: row.mydate ?? "",
       endDate: row.endperiod ?? "",
       opening: row.openingbalance ?? 0,
@@ -1485,13 +1032,15 @@ const generateGPFundPDF = async () => {
           }
 
           h2 {
-            text-align: center;
-            font-size: 15px;
+            text-align: left;
+            color: #163d2e;
+            font-size: 22px;
             margin: 0 0 4px;
           }
 
           .subtitle {
-            text-align: center;
+            color: #50635a;
+            text-align: left;
             font-size: 10px;
             margin-bottom: 12px;
           }
@@ -1508,14 +1057,15 @@ const generateGPFundPDF = async () => {
           }
 
           th, td {
-            border: 1px solid #555;
+            border: 1px solid #d1ded4;
             padding: 4px 3px;
             text-align: right;
             vertical-align: middle;
           }
 
           th {
-            background: #e8e8e8;
+            background: #e8f1e8;
+            color: #163d2e;
             text-align: center;
             font-weight: bold;
             line-height: 1.25;
@@ -1531,7 +1081,7 @@ const generateGPFundPDF = async () => {
           }
 
           tbody tr:nth-child(even) {
-            background: #f8f8f8;
+            background: #f5f6f2;
           }
 
           .date-col { width: 11%; }
@@ -1549,7 +1099,7 @@ const generateGPFundPDF = async () => {
         <h2>GP FUND STATEMENT</h2>
 
         <div class="subtitle">
-          ${escapeHTML(myc)} Calculation
+          ${{ Yearwise: "Yearly", Monthwise: "Monthly", SelectedYear: "Fiscal year" }[myc]} statement &middot; PKR
         </div>
 
         <table>
@@ -1577,7 +1127,17 @@ const generateGPFundPDF = async () => {
 
     // Web: open browser print/save-to-PDF dialog
     if (Platform.OS === "web") {
-      await Print.printAsync({ html });
+      const frame = document.createElement("iframe");
+      frame.title = "GP Fund Statement";
+      Object.assign(frame.style, { position: "fixed", width: "0", height: "0", border: "0" });
+      frame.onload = () => {
+        const printWindow = frame.contentWindow;
+        printWindow.addEventListener("afterprint", () => frame.remove(), { once: true });
+        printWindow.focus();
+        printWindow.print();
+      };
+      frame.srcdoc = html;
+      document.body.appendChild(frame);
       return;
     }
 
@@ -1607,861 +1167,56 @@ const generateGPFundPDF = async () => {
     );
   }
 };
+const entryColumns = [
+  ...(showCol2
+    ? [{ label: "Effective date", values: entriesCol2, change: handlePasteCol2, width: 144, date: true, paste: true }]
+    : [
+        { label: "Month", values: monthCol, change: handleMonthChange, width: 92, numeric: true, maxLength: 2, placeholder: "MM" },
+        { label: "Year", values: yearCol, change: handleYearChange, width: 94, numeric: true, maxLength: 4, placeholder: "YYYY" },
+      ]),
+  opt === "Autosubscription"
+    ? { label: "Pay grade", values: entriesCol3, change: handleChangeCol3, numeric: true }
+    : { label: "Monthly subscription", values: entriesCol4, change: handleChangeCol4, numeric: true },
+  { label: "Advance date", values: entriesCol5, change: handleChangeCol5, date: true },
+  { label: "Advance amount", values: entriesCol6, change: handleChangeCol6, numeric: true },
+  { label: "Recovery date", values: entriesCol7, change: handleChangeCol7, date: true },
+  { label: "Recovery amount", values: entriesCol8, change: handleChangeCol8, numeric: true },
+  { label: "Adjustment date", values: entriesCol9, change: handleChangeCol9, date: true },
+  { label: "Adjustment amount", values: entriesCol10, change: handleChangeCol10, numeric: true },
+  { label: "Interest date", values: entriesCol11, change: handleChangeCol11, date: true },
+  { label: "Interest (1 or 0)", values: entriesCol12, change: handleChangeCol12, numeric: true, maxLength: 1 },
+];
+
 return (
-  <View style={dynamicStyles.container}>
-    <StatusBar style={isDarkMode ? "light" : "dark"} />
-
-    <View style={dynamicStyles.header}>
-      <Text style={dynamicStyles.headerTitle}>GPFund Calculator</Text>
-      <View style={dynamicStyles.themeToggle}>
-        <Text style={dynamicStyles.themeLabel}>☀️</Text>
-        <Switch
-          value={isDarkMode}
-          onValueChange={setIsDarkMode}
-          trackColor={{ false: "#2d5a2d", true: "#FFD700" }}
-          thumbColor={isDarkMode ? "#FFD700" : "#0d4f0d"}
-        />
-        <Text style={dynamicStyles.themeLabel}>🌙</Text>
-      </View>
-    </View>
-
-    <ScrollView
-      style={{ flex: 1 }}
-      contentContainerStyle={dynamicStyles.scrollContent}
-      showsVerticalScrollIndicator={true}
-    >
-      <View style={dynamicStyles.card}>
-        <Text style={dynamicStyles.cardTitle}>Prescribed Dates & Grades</Text>
-      
-{/* MAIN BUTTON - HIDE / SHOW DATES AND GRADES */}
-<TouchableOpacity
-  onPress={() => setShowDateGradeChart(prev => !prev)}
-  style={{
-    backgroundColor: "#007bff",
-    paddingHorizontal: 12,
-    height: 26,
-    borderRadius: 4,
-    alignSelf: "flex-start",
-    justifyContent: "center",
-    marginBottom: 4,
-  }}
->
-  <Text
-    style={{
-      color: "#FFFFFF",
-      fontSize: 9,
-      fontWeight: "bold",
-    }}
-  >
-    {showDateGradeChart
-      ? "− Hide Prescribed Dates & Grades"
-      : "+ Show Prescribed Dates & Grades"}
-  </Text>
-</TouchableOpacity>
-
-{/* ENTIRE PRESCRIBED DATE AND GRADE SECTION */}
-{showDateGradeChart && (
-  <View>
-
-    {/* Remarks above Date and Grade Rows */}
-    <Text
-      style={{
-        fontSize: 8,
-        color: colors.textSecondary,
-        fontStyle: "italic",
-        marginLeft: 10,
-        marginBottom: 5,
-        lineHeight: 12,
-      }}
-    >
-      Note: The prescribed dates are editable in chronological order,
-      but must not be earlier than the previous date or later than
-      the next date. Subscription rates are also editable.
-    </Text>
-
-    {/* DATE AND GRADE CHART */}
-    <View style={{ marginBottom: 8 }}>
-
-      {/* SHOW / HIDE GRADE BUTTONS */}
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          marginBottom: 5,
-          paddingHorizontal: 10,
-        }}
-      >
-        <TouchableOpacity
-          onPress={() => setShowGrades(prev => !prev)}
-          style={{
-            backgroundColor: "#007bff",
-            paddingHorizontal: 10,
-            height: 25,
-            borderRadius: 4,
-            justifyContent: "center",
-          }}
-        >
-          <Text
-            style={{
-              color: "#fff",
-              fontSize: 9,
-              fontWeight: "bold",
-            }}
-          >
-            {showGrades ? "Hide Grades" : "Show Grades"}
-          </Text>
-        </TouchableOpacity>
-
-        {showGrades && (
-          <TouchableOpacity
-            onPress={() => setShowAllGrades(prev => !prev)}
-            style={{
-              backgroundColor: "#198754",
-              width: 26,
-              height: 25,
-              borderRadius: 4,
-              justifyContent: "center",
-              alignItems: "center",
-            }}
-          >
-            <Text
-              style={{
-                color: "#fff",
-                fontSize: 16,
-                fontWeight: "bold",
-              }}
-            >
-              {showAllGrades ? "−" : "+"}
-            </Text>
-          </TouchableOpacity>
-        )}
-
-        <Text
-          style={{
-            color: colors.textSecondary,
-            fontSize: 8,
-          }}
-        >
-          {showGrades
-            ? showAllGrades
-              ? "All 22 grades"
-              : `${usedGrades.size} selected grade(s)`
-            : "Dates only"}
-        </Text>
-      </View>
-
-      {/* DATE ROW AND FILTERED GRADE ROWS */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={true}
-        style={{
-          paddingHorizontal: 10,
-          marginBottom: 4,
-        }}
-      >
-        <View>
-
-          {/* DATE ROW */}
-          <View style={dynamicStyles.tableRow}>
-            <Text style={dynamicStyles.gradeLabel}>
-              Date
-            </Text>
-
-            {firstRowVars.map((val, c) => (
-              <TextInput
-                key={`date-${c}`}
-                value={String(val ?? "")}
-                keyboardType="default"
-                maxLength={10}
-                onChangeText={(text) => {
-                  setFirstRowVars(prev => {
-                    const updated = [...prev];
-                    updated[c] = text;
-                    return updated;
-                  });
-                }}
-                style={[
-                  dynamicStyles.tableInput,
-                  dynamicStyles.dateColumn,
-                ]}
-              />
-            ))}
-          </View>
-
-          {/* GRADE ROWS */}
-          {showGrades && visibleGradeRows.map(row => (
-            <View
-              key={`grade-row-${row.id}`}
-              style={dynamicStyles.tableRow}
-            >
-              <Text style={dynamicStyles.gradeLabel}>
-                {`Grade ${row.id}`}
-              </Text>
-
-              {row.values.map((val, c) => (
-                <TextInput
-                  key={`grade-${row.id}-cell-${c}`}
-                  value={String(val ?? "")}
-                  keyboardType="numeric"
-                  onChangeText={(text) =>
-                    updateGrade(
-                      c,
-                      text,
-                      row.setGrade,
-                      row.setSubGrade
-                    )
-                  }
-                      style={[
-                        dynamicStyles.tableInput,
-                        dynamicStyles.dateColumn,
-                      ]}
-                    />
-                  ))}
-                </View>
-              ))}
-
-                </View>
-              </ScrollView>
-
-            </View>
-          </View>
-          )}
-
-          </View>
-          {/* Calculation Tree Card (with Monthwise Picker & secondRowVars side-by-side at the top) */}
-          <View style={dynamicStyles.card}>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-                marginBottom: 8,
-              }}
-            >
-              {/* 1. Monthwise / Yearwise / SelectedYear Picker (Replaced "Calculation Tree" title) */}
-              <View
-                style={{
-                  width: 120,
-                  height: 40,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 4,
-                  justifyContent: "center",
-                  overflow: "hidden",
-                }}
-              >
-                  <Picker
-                  selectedValue={myc}
-                  onValueChange={(v) => setMyc(v)}
-                  style={{
-                    height: 40,
-                    width: 132,
-                    marginLeft: -6,
-                    transform: [{ scaleX: 0.9 }, { scaleY: 0.9 }],
-                  }}
-                >
-                  <Picker.Item label="Yearwise" value="Yearwise" style={{ fontSize: 11 }} />
-                  <Picker.Item label="Monthwise" value="Monthwise" style={{ fontSize: 11 }} />
-                  <Picker.Item label="SelectedYear" value="SelectedYear" style={{ fontSize: 11 }} />
-                </Picker>
-              </View>
-               <TouchableOpacity
-                onPress={() => setFreezeTree(prev => !prev)}
-                style={{
-                  backgroundColor: freezeTree ? "#DC3545" : "#198754",
-                  paddingHorizontal: 10,
-                  height: 28,
-                  borderRadius: 4,
-                  justifyContent: "center",
-                  alignItems: "center",
-                  marginHorizontal: 4,
-                }}
-              >
-                <Text
-                  style={{
-                    color: "#FFFFFF",
-                    fontSize: 9,
-                    fontWeight: "bold",
-                  }}
-                >
-                  {freezeTree ? "Unfreeze Panes" : "Freeze Panes"}
-                </Text>
-              </TouchableOpacity>
-                {/* GENERATE GP FUND STATEMENT PDF */}
-              <TouchableOpacity
-                onPress={generateGPFundPDF}
-                style={{
-                  height: 32,
-                  paddingHorizontal: 12,
-                  backgroundColor: "#087f46",
-                  borderRadius: 4,
-                  justifyContent: "center",
-                  alignItems: "center",
-                  marginHorizontal: 4,
-                }}
-              >
-                <Text
-                  style={{
-                    color: "#FFFFFF",
-                    fontSize: 10,
-                    fontWeight: "bold",
-                  }}
-                >
-                  Generate PDF
-                </Text>
-              </TouchableOpacity>
-              {/* 2. secondRowVars Table Placed Adjacent to the Picker */}
-              <ScrollView horizontal showsHorizontalScrollIndicator={true} style={{ flex: 1 }}>
-                <View style={dynamicStyles.table}>
-                  <View style={dynamicStyles.tableHeader}>
-                    {[
-                      "",
-                      "",
-                      "",
-                      "",
-                      "OpeningBal",
-                      "BalPreviousYear",
-                      "Interest",
-                      "BalwithInt.",
-                      "",
-                      "",
-                      "",
-                    ].map((h, i) => (
-                      <Text
-                        key={`summary-header-${i}`}
-                        style={[dynamicStyles.tableHeaderCell, { minWidth: 35, fontSize: 8 }]}
-                      >
-                        {h}
-                      </Text>
-                    ))}
-                  </View>
-
-                  <View style={dynamicStyles.tableRow}>
-                    {secondRowVars.map((val, c) => (
-                      <TextInput
-                        key={`second-row-${c}`}
-                        value={String(val ?? "")}
-                        onChangeText={(text) => {
-                          const newSecond = [...secondRowVars];
-                          newSecond[c] = text;
-                          setSecondRowVars(newSecond);
-                        }}
-                        style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                      />
-                    ))}
-                  </View>
-                </View>
-              </ScrollView>
-            </View>
-
-
-            {/* Main Calculation Tree Table */}
-            
-      {/* MAIN CALCULATION TREE - FIXED HEIGHT WITH FROZEN HEADERS */}
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={true}
-        nestedScrollEnabled={true}
-        style={{ flexGrow: 0, marginBottom: 2 }}
-      >
-        <View style={dynamicStyles.table}>
-
-          {/* FROZEN COLUMN HEADINGS */}
-          <View style={dynamicStyles.tableHeader}>
-
-            <View
-            style={{
-              width: 90,
-              height: 28,
-              backgroundColor: "#E8F5E9", // Light green background
-              borderWidth: 1,
-              borderColor: "#228B22",
-              borderRadius: 4,
-              justifyContent: "center",
-              overflow: "hidden",
-            }}
-          >
-            <Picker
-              selectedValue={selectedFiscalYear}
-              onValueChange={setSelectedFiscalYear}
-              style={{
-                width: 90,
-                height: 28,
-                color: "#000000", // Black selected fiscal year
-                backgroundColor: "transparent",
-                fontSize: 10,
-              }}
-              dropdownIconColor="#000000"
-            >
-              {fiscalOptions.map((fy) => (
-                <Picker.Item
-                  key={fy}
-                  label={String(fy)}
-                  value={fy}
-                  color="#000000"
-                  style={{ fontSize: 10 }}
-                />
-              ))}
-            </Picker>
-          </View>
-
-            {[
-              ["endperiod", "End Date"],
-              ["manualAdjust", "Adjust"],
-              ["openingbalance", "Opening Bal"],
-              ["Subscription", "Subscription"],
-              ["Installments Credit", "Inst. Credit"],
-              ["LS Credit", "LS Credit"],
-              ["LS Debit", "LS Debit"],
-              ["Balance", "Balance"],
-              ["Interest", "Interest"],
-              ["Progressive Balance", "Progressive Bal"],
-              ["closingbalance", "Closing Bal"],
-              ["InterestRate%", "Interest %"],
-            ].map(([key, label]) => (
-              <Text
-                key={`header-${key}`}
-                style={[
-                  dynamicStyles.tableHeaderCell,
-                  {
-                    width: key === "endperiod" ? 90 : 85,
-                    minWidth: key === "endperiod" ? 90 : 85,
-                    flexGrow: 0,
-                    flexShrink: 0,
-                    flexBasis: "auto",
-                    fontSize: 8,
-                    height: 28,
-                    paddingVertical: 0,
-                    textAlignVertical: "center",
-                  }
-                ]}
-              >
-                {label}
-              </Text>
-            ))}
-
-          </View>
-
-                  {/* ONLY DATA ROWS SCROLL VERTICALLY */}
-                  <ScrollView
-                    ref={treeScrollRef}
-                    nestedScrollEnabled={true}
-                    showsVerticalScrollIndicator={freezeTree}
-                    scrollEnabled={freezeTree}
-                    style={{
-                      height: freezeTree
-                        ? Math.min(mtree?.length ?? 0, 12) * 20
-                        : undefined,
-
-                      maxHeight: freezeTree ? 240 : undefined,
-                      flexGrow: 0,
-                    }}
-                    onContentSizeChange={() => {
-                      if (freezeTree) {
-                        treeScrollRef.current?.scrollToEnd({
-                          animated: false,
-                        });
-                      }
-                    }}
-                  >
-            {mtree?.length > 0 ? (
-              mtree.map((row, i) => (
-                <View
-                  key={`mtree-${i}`}
-                  style={{
-                    flexDirection: "row",
-                    height: 20,
-                    backgroundColor:
-                      i % 2 === 0
-                        ? colors.tableRow
-                        : colors.tableRowAlt,
-                  }}
-                >
-                  {[
-                    "mydate",
-                    "endperiod",
-                    "manualAdjust",
-                    "openingbalance",
-                    "Subscription",
-                    "Installments Credit",
-                    "LS Credit",
-                    "LS Debit",
-                    "Balance",
-                    "Interest",
-                    "Progressive Balance",
-                    "closingbalance",
-                    "InterestRate%",
-                  ].map((key) => {
-
-                    const value = row[key];
-
-                    const cellWidth =
-                      key === "mydate" ||
-                      key === "endperiod"
-                        ? 90
-                        : 85;
-
-                    if (key === "manualAdjust") {
-                      const liveValue =
-                        manualAdjust[row.mydate] !== undefined
-                          ? manualAdjust[row.mydate]
-                          : value;
-
-                return (
-                  <TextInput
-                    key={`${i}-${key}`}
-                    keyboardType="numbers-and-punctuation"
-                    value={String(liveValue ?? "")}
-                    onChangeText={(text) => {
-                      setmanualAdjust(prev => ({
-                        ...prev,
-                        [row.mydate]: text,
-                      }));
-                    }}
-                    style={[
-                      dynamicStyles.tableInput,
-                      {
-                        width: cellWidth,
-                        minWidth: cellWidth,
-                        flexGrow: 0,
-                        flexShrink: 0,
-                        flexBasis: "auto",
-                        height: 20,
-                        fontSize: 8,
-                        padding: 0,
-                        textAlign: "center",
-                        color: colors.text,
-                      }
-                    ]}
-                  />
-                );
-              }
-
-              return (
-                <Text
-                  key={`${i}-${key}`}
-                  numberOfLines={1}
-                  style={[
-                    dynamicStyles.tableCell,
-                    {
-                      width: cellWidth,
-                      minWidth: cellWidth,
-                      flexGrow: 0,
-                      flexShrink: 0,
-                      flexBasis: "auto",
-                      height: 20,
-                      fontSize: 8,
-                      paddingVertical: 0,
-                      paddingHorizontal: 2,
-                      textAlign: "center",
-                    }
-                  ]}
-                >
-                  {String(value ?? "")}
-                </Text>
-              );
-            })}
-          </View>
-                ))
-              ) : (
-                <Text
-                  style={{
-                    color: colors.textSecondary,
-                    fontSize: 9,
-                    padding: 10,
-                  }}
-                >
-                  No calculation data available
-                </Text>
-              )}
-            </ScrollView>
-
-          </View>
-        </ScrollView>
-
-            
-            {/* <View style={dynamicStyles.card}> */}
-              {/* Remarks above label */}
-            <Text
-              style={{
-                fontSize: 8,
-                color: colors.textSecondary,
-                fontStyle: "italic",
-                marginLeft: 10,
-                marginBottom: 5,
-                lineHeight: 12,
-              }}
-            >
-              Note: All dates must be in dd.mm.yyyy format. Dates and rates can only be typed in all columns except date column in which dates typed and pasted both.
-              by pressing blue button separate columns for month and year would also be available.
-              and from mannualAdjust column subscriptions of any period may be adjusted. 
-              
-            </Text>
-          
-            {/* Subscription and interest controls above data entries */}
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "flex-start", // Keeps all three packed tightly to the left
-          gap: 5, // Compact spacing between controls
-          marginBottom: 5,
-          // justifyContent: "space-between",
-          // width: "100%",
-          // marginBottom: 8,
-        }}
-      >
-        
-        
-        
-        {/* 1. Subscription Option Picker */}
-        
-        <View
-        
-          style={{
-            width: 140, // Compact picker width
-            // flex: 1,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 4,
-            height: 34,
-            justifyContent: "center",
-            marginRight: 4,
-            overflow: "hidden",
-          }}
-        >
-          
-          <Picker
-            selectedValue={opt}
-            onValueChange={(itemValue) => setOpt(itemValue)}
-            // style={{ height: 34, width: "100%" }}
-            style={{ height: 34, width: "100%", transform: [{ scaleX: 0.96 }, { scaleY: 0.9 }] }}
-            itemStyle={{ fontSize: 11 }}
-          >
-            <Picker.Item label="Mannualsubscription" value="Mannualsubscription" />
-            <Picker.Item label="Autosubscription" value="Autosubscription" />
-          </Picker>
-        </View>
-
-        {/* 2. Interest Apply Picker */}
-        <View
-          style={{
-            width: 140, // Compact picker width
-            // flex: 1,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 4,
-            height: 34,
-            justifyContent: "center",
-            marginRight: 4,
-            overflow: "hidden",
-          }}
-        >
-          <Picker
-            selectedValue={interestapply}
-            onValueChange={(itemValue) => setInterestapply(itemValue)}
-            // style={{ height: 34, width: "100%" }}
-            style={{ height: 34, width: "100%", transform: [{ scaleX: 0.9 }, { scaleY: 0.9 }] }}
-            itemStyle={{ fontSize: 11 }}
-          >
-            <Picker.Item label="Interestyes" value="Interestyes" />
-            <Picker.Item label="Interestno" value="Interestno" />
-          </Picker>
-        </View>  
-        {/* 4. Show / Hide Dates Column Button */}
-        <TouchableOpacity
-          onPress={() => setShowCol2((prev) => !prev)}
-          style={{
-            height: 34,
-            paddingHorizontal: 8,
-            backgroundColor: showCol2 ? "#6c757d" : "#007bff",
-            borderRadius: 4,
-            justifyContent: "center",
-            alignItems: "center",
-          }}
-        >
-          
-          <Text style={{ color: "#fff", fontSize: 9, fontWeight: "bold", textAlign: "center" }}>
-            {showCol2 ? "Insert or Paste Dates in Single column" : "Insert Months & Years in Separate columns"}
-          </Text>
-        </TouchableOpacity>
-
-        
-      </View>      
-
-            {/* <Text style={dynamicStyles.cardTitle}>Data Entry Matrix</Text> */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-              <View style={dynamicStyles.table}>
-                <View style={[dynamicStyles.tableHeader, { backgroundColor: "blue" }]}>
-                  {[
-                    "Subs @",
-                    ...(showCol2 ?  []:["Month-"] ), // Hides "monthss" header when showCol2 is true
-                    ...(showCol2 ?  []:["Year-yyyy"] ),
-                    ...(showCol2 ? ["Date-dd.mm.yyyy"] : []), // Hides "Date" header when showCol2 is false
-                    ...(opt === "Autosubscription" ? ["Grade"] : []), // Shows "Grade" ONLY when opt is "Autosubscription"
-                    ...(opt !== "Autosubscription" ? ["Subs"] : []),  // Shows "Subs" ONLY when opt is not "Autosubscription"
-                    "Date of Advance",
-                    "Amt of Advance",
-                    "Recovery Date",
-                    "Recovery Amt",
-                    "Date of Adjustment",   //...(showCol3 ?  ["Date of Adjustment"]:[] ),
-                    "Amt of Adjustment",    //...(showCol3 ?  ["Amt of Adjustment"]:[] ),
-                    "Interest Date",
-                    "Int Yes-1-No-0",
-                  ].map((h, i) => (
-                    <Text
-                      key={`data-header-${i}`}
-                      style={[
-                        dynamicStyles.tableHeaderCell,
-                        { minWidth: 35, color: "white", textAlign: "center", fontSize: 6 },
-                      ]}
-                    >
-                      {h}
-                    </Text>
-                  ))}
-                </View>
-
-                {leftLabels.map((l, i) => (
-                  <View key={i} style={[dynamicStyles.tableRow, { alignItems: "center" }]}>
-                    <Text style={[dynamicStyles.tableCell, { minWidth: 35, fontSize: 8 }]}>{l}</Text>
-                  {!showCol2 && (
-                    <>
-                    <TextInput
-                      value={String(monthCol[i] ?? "")}
-                      keyboardType="numeric"
-                      maxLength={2}
-                      // multiline={true}
-                      numberOfLines={1}
-                      autoComplete="off"
-                      importantForAutofill="no"
-                      selectTextOnFocus={true} 
-                      onChangeText={(text) => handleMonthChange(i, text)}
-                      // style={[dynamicStyles.tableInput, { minWidth: 35, fontSize: 8 }]}
-                      style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                    />
-                    
-                  
-                    <TextInput
-                      value={String(yearCol[i] ?? "")}
-                      keyboardType="numeric"
-                      maxLength={4}
-                      // multiline={true}
-                      numberOfLines={1}
-                      autoComplete="off"
-                      importantForAutofill="no"
-                      selectTextOnFocus={true} 
-                      onChangeText={(text) => handleYearChange(i, text)}
-                      // style={[dynamicStyles.tableInput, { minWidth: 35, fontSize: 8 }]}
-                      style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                    />   
-                    </>
-                    )}
-                    {/* Toggles visibility with the button above while staying active in state */}
-                    {showCol2 && (
-                      <TextInput
-                        value={String(entriesCol2[i] ?? "")}
-                        keyboardType="default"
-                        // maxLength={400}
-                        multiline={true}
-                        numberOfLines={1}
-                        autoComplete="off"
-                        importantForAutofill="no"
-                        // selectTextOnFocus={true}
-                        onChangeText={(text) => handlePasteCol2(i, text)}
-                        style={[dynamicStyles.tableInput, dynamicStyles.dateColumn]}
-                        
-                      />
-                    )}
-                    {/* Shows Grade input ONLY when opt === "Autosubscription" */}
-                    {opt === "Autosubscription" && (
-                    <TextInput
-                      keyboardType="numeric"
-                      value={String(entriesCol3[i] ?? "")}
-                      onChangeText={(text) => handleChangeCol3(i, text)}
-                      // style={[dynamicStyles.tableInput, { minWidth: 35, fontSize: 8 }]}
-                      style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                    />
-                    )}
-                  {opt !== "Autosubscription" && ( 
-                    <TextInput
-                      keyboardType="numeric"
-                      value={String(entriesCol4[i] ?? "")}
-                      onChangeText={(text) => handleChangeCol4(i, text)}
-                      // style={[dynamicStyles.tableInput, { minWidth: 35, fontSize: 8 }]}
-                      style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                    />
-                    )}
-                    <TextInput
-                      value={String(entriesCol5[i] ?? "")}
-                      maxLength={10}
-                      onChangeText={(text) => handleChangeCol5(i, text)}
-                      // style={[dynamicStyles.tableInput, { minWidth: 35, fontSize: 8 }]}
-                      style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                    />
-                    <TextInput
-                      keyboardType="numbers-and-punctuation"
-                      value={String(entriesCol6[i] ?? "")}
-                      onChangeText={(text) => handleChangeCol6(i, text)}
-                      // style={[dynamicStyles.tableInput, { minWidth: 35, fontSize: 8 }]}
-                      style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                    />
-                    <TextInput
-                      value={String(entriesCol7[i] ?? "")}
-                      maxLength={10}
-                      onChangeText={(text) => handleChangeCol7(i, text)}
-                      // style={[dynamicStyles.tableInput, { minWidth: 35, fontSize: 8 }]}
-                      style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                    />
-                    <TextInput
-                      keyboardType="numeric"
-                      value={String(entriesCol8[i] ?? "")}
-                      onChangeText={(text) => handleChangeCol8(i, text)}
-                      // style={[dynamicStyles.tableInput, { minWidth: 35, fontSize: 8 }]}
-                      style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                    />
-                    <TextInput
-                      value={String(entriesCol9[i] ?? "")}
-                      maxLength={10}
-                      onChangeText={(text) => handleChangeCol9(i, text)}
-                      // style={[dynamicStyles.tableInput, { minWidth: 35, fontSize: 8 }]}
-                      style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                    />
-                    <TextInput
-                      keyboardType="numeric"
-                      value={String(entriesCol10[i] ?? "")}
-                      onChangeText={(text) => handleChangeCol10(i, text)}
-                      // style={[dynamicStyles.tableInput, { minWidth: 35, fontSize: 8 }]}
-                      style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                    />
-                    <TextInput
-                      
-                      value={String(entriesCol11[i] ?? "")}
-                      maxLength={10}
-                      onChangeText={(text) => handleChangeCol11(i, text)}
-                      // style={[dynamicStyles.tableInput, { minWidth: 35, fontSize: 8 }]}
-                      style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                    />
-                    <TextInput
-                      keyboardType="numeric"
-                      value={String(entriesCol12[i] ?? "")}
-                      maxLength={1}
-                      onChangeText={(text) => handleChangeCol12(i, text)}
-                      // style={[dynamicStyles.tableInput, { minWidth: 35, fontSize: 8 }]}
-                      style={[dynamicStyles.tableInput, dynamicStyles.smallColumn]}
-                    />
-
-
-                  </View>
-                ))}
-              </View>
-            </ScrollView>
-          </View>
-
-        </ScrollView>
-      </View>
-    );
-    }
-                      
-  
+  <FundWorkspace
+    entryColumns={entryColumns}
+    entryCount={leftLabels.length}
+    fullDate={showCol2}
+    setFullDate={setShowCol2}
+    subscriptionMode={opt}
+    setSubscriptionMode={setOpt}
+    interestMode={interestapply}
+    setInterestMode={setInterestapply}
+    mode={myc}
+    setMode={setMyc}
+    fiscalOptions={fiscalOptions}
+    fiscalYear={selectedFiscalYear}
+    setFiscalYear={setSelectedFiscalYear}
+    summaryValues={secondRowVars}
+    onSummaryChange={(index, value) => setSecondRowVars((previous) =>
+      previous.map((entry, position) => position === index ? value : entry)
+    )}
+    statement={mtree}
+    adjustments={manualAdjust}
+    onAdjustmentChange={handlemanualAdjustChange}
+    dates={firstRowVars}
+    onDateChange={(index, value) => setFirstRowVars((previous) =>
+      previous.map((date, position) => position === index ? value : date)
+    )}
+    gradeRows={gradeRows}
+    usedGrades={usedGrades}
+    onRateChange={updateGrade}
+    onExport={generateGPFundPDF}
+  />
+);
+}
