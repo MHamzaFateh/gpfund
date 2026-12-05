@@ -5,48 +5,52 @@ import { StatusBar } from "expo-status-bar";
 import makeStyles from "./fundStyles";
 
 const pages = [["statement", "Statement", "▤"], ["entries", "Fund entries", "⊞"], ["rates", "Rate schedule", "≡"]];
-const views = [["Yearwise", "Yearly"], ["Monthwise", "Monthly"], ["SelectedYear", "Fiscal year"]];
+const views = [["Yearwise", "Yearwise"], ["Monthwise", "Monthwise"], ["SelectedYear", "Selected year"]];
 const groups = ["Subscriptions", "Advances", "Adjustments", "Interest", "All fields"];
-const columns = [
-  ["mydate", "Start date", 110], ["endperiod", "End date", 110],
-  ["openingbalance", "Opening balance", 130], ["Subscription", "Subscription", 130],
-  ["Interest", "Interest", 110], ["closingbalance", "Closing balance", 140],
-  ["manualAdjust", "Manual adjustment", 150], ["Installments Credit", "Recovery credit", 130],
-  ["LS Credit", "Adjustment credit", 135], ["LS Debit", "Advance debit", 130],
-  ["Balance", "Balance", 110], ["Progressive Balance", "Progressive balance", 150],
-  ["InterestRate%", "Interest rate", 110],
+export const statementColumns = [
+  ["mydate", "Start date", 116],
+  ["endperiod", "End date", 82],
+  ["manualAdjust", "Manual adjust", 98],
+  ["openingbalance", "Opening balance", 108],
+  ["Subscription", "Subscription", 96],
+  ["Installments Credit", "Installment credit", 107],
+  ["LS Credit", "Lump sum credit", 105],
+  ["LS Debit", "Lump sum debit", 102],
+  ["Interest", "Interest", 78],
+  ["closingbalance", "Closing balance", 107],
+  ["InterestRate%", "Interest %", 75],
 ];
 const formatter = new Intl.NumberFormat("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const amount = (value) => value != null && value !== "" && Number.isFinite(Number(value)) ? formatter.format(Number(value)) : "—";
 
-function Button({ s, children, action, label, active, primary, disabled }) {
+function Button({ s, children, action, label, active, primary, disabled, compact }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label}
       accessibilityState={{ selected: active, disabled }} disabled={disabled} onPress={action}
-      style={({ pressed }) => [s.button, active && s.active, primary && s.primary, (pressed || disabled) && s.dim]}>
-      <Text style={[s.buttonText, primary && s.white]}>{children}</Text>
+      style={({ pressed }) => [s.button, compact && s.compactButton, active && s.active, primary && s.primary, (pressed || disabled) && s.dim]}>
+      <Text style={[s.buttonText, compact && s.compactButtonText, primary && s.white]}>{children}</Text>
     </Pressable>
   );
 }
 
-function Field({ s, label, value, change, numeric, cell, ...props }) {
+function Field({ s, label, value, change, numeric, cell, dense, ...props }) {
   const [focused, setFocused] = useState(false);
   return (
     <TextInput accessibilityLabel={label} value={String(value ?? "")} onChangeText={change}
       placeholderTextColor={s.muted.color} autoComplete="off"
       keyboardType={numeric ? (Platform.OS === "ios" ? "numbers-and-punctuation" : "decimal-pad") : "default"}
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-      style={[s.field, cell && s.cellField, focused && s.focused]} {...props} />
+      style={[s.field, cell && s.cellField, dense && s.statementField, focused && s.focused]} {...props} />
   );
 }
 
-function Select({ s, label, value, change, options }) {
+function Select({ s, label, value, change, options, inHeader = false, enabled = true }) {
   return (
-    <View style={s.control}>
-      <Text style={s.label}>{label}</Text>
+    <View style={inHeader ? s.headerSelect : s.control}>
+      {!inHeader && <Text style={s.label}>{label}</Text>}
       <View style={s.select}>
-        <Picker accessibilityLabel={label} selectedValue={value} onValueChange={change}
-          dropdownIconColor={s.picker.color} style={s.picker}>
+        <Picker accessibilityLabel={label} selectedValue={value} onValueChange={change} enabled={enabled}
+          dropdownIconColor={s.picker.color} style={[s.picker, inHeader && s.headerPicker]}>
           {options.map(([key, title]) => <Picker.Item key={key} value={key} label={title} color={s.picker.color} />)}
         </Picker>
       </View>
@@ -54,10 +58,16 @@ function Select({ s, label, value, change, options }) {
   );
 }
 
-function TableHeader({ s, items }) {
+function TableHeader({ s, items, dense }) {
   return (
-    <View style={s.tableHeader}>
-      {items.map(([label, width]) => <Text key={label} style={[s.columnLabel, { width }]}>{label}</Text>)}
+    <View style={[s.tableHeader, dense && s.statementHeader]}>
+      {items.map(([label, width, control]) => control ? (
+        <View key={label} style={{ width }}>
+          {control}
+        </View>
+      ) : (
+        <Text key={label} style={[s.columnLabel, dense && s.statementHeading, { width }]}>{label}</Text>
+      ))}
     </View>
   );
 }
@@ -91,6 +101,10 @@ export default function FundWorkspace({
   const s = React.useMemo(() => makeStyles(dark, wide, compact), [dark, wide, compact]);
   const periods = statement.filter((row) => row.mydate);
   const last = periods[periods.length - 1];
+  const fiscalChoices = [
+    ...(mode === "SelectedYear" && fiscalOptions.length ? [] : [["", ""]]),
+    ...fiscalOptions.map((year) => [year, year]),
+  ];
   const totals = last && statement.find((row) => row.myear === "TOTAL");
   const split = fullDate ? 2 : 3;
   const rowNumberWidth = compact ? 45 : 50;
@@ -102,9 +116,6 @@ export default function FundWorkspace({
     if (compact && column.label === "Pay grade") return 88;
     return column.width ?? 155;
   };
-  const statementColumns = compact
-    ? [columns[1], columns[5], ...columns.filter((_, index) => index !== 1 && index !== 5)]
-    : columns;
   const other = entryColumns.slice(split);
   const visible = [entryColumns.slice(0, split), other.slice(0, 4), other.slice(4, 6), other.slice(6), entryColumns][groups.indexOf(group)];
   const grades = gradeRows.filter((row) => allGrades || usedGrades.has(row.id));
@@ -201,32 +212,30 @@ export default function FundWorkspace({
               <View style={s.panel}>
                 <PanelTitle s={s} detail={`${periods.length} ${periods.length === 1 ? "period" : "periods"}`}>Transaction history</PanelTitle>
                 <View style={s.toolbar}>
-                  <View style={s.actions}>
-                    {views.map(([id, title]) => <Button key={id} s={s} active={id === mode} action={() => setMode(id)}>{title}</Button>)}
-                  </View>
-                  {last && <Button s={s} active={pinned} action={() => setPinned(!pinned)}>{pinned ? "Unpin header" : "Pin header"}</Button>}
+                  <Select s={s} label="Statement view" value={mode} change={setMode} options={views} />
+                  {last && <Button s={s} compact active={pinned} action={() => setPinned(!pinned)}>{pinned ? "Unpin header" : "Pin header"}</Button>}
                 </View>
-                {mode === "SelectedYear" && fiscalOptions.length > 0 && (
-                  <View style={s.controls}>
-                    <Select s={s} label="Fiscal year" value={fiscalYear} change={setFiscalYear} options={fiscalOptions.map((year) => [year, year])} />
-                  </View>
-                )}
-                {last ? <>
-                  <Text style={s.hint}>Scroll sideways for all columns. Edit manual adjustments directly in the table.</Text>
+                <>
+                  {last && <Text style={s.hint}>Scroll sideways for all columns. Edit manual adjustments directly in the table.</Text>}
                   <ScrollView horizontal keyboardShouldPersistTaps="handled">
                     <View style={s.table}>
-                      <TableHeader s={s} items={statementColumns.map(([, label, size]) => [label, size])} />
+                      <TableHeader s={s} dense items={statementColumns.map(([id, label, size]) => [
+                        label, size, id === "mydate" && (
+                          <Select s={s} label="Fiscal year" value={fiscalYear} change={setFiscalYear}
+                            options={fiscalChoices} enabled={fiscalOptions.length > 0} inHeader />
+                        ),
+                      ])} />
                       <ScrollView nestedScrollEnabled scrollEnabled={pinned} keyboardShouldPersistTaps="handled"
                         style={pinned ? s.pinned : undefined}>
                         {periods.map((row, index) => (
-                          <View key={row.mydate + index} style={[s.row, index % 2 === 1 && s.stripe]}>
+                          <View key={row.mydate + index} style={[s.row, s.statementRow, index % 2 === 1 && s.stripe]}>
                             {statementColumns.map(([id, , size]) => id === "manualAdjust" ? (
-                              <View key={id} style={[s.cellBox, { width: size }]}>
+                              <View key={id} style={[s.cellBox, s.statementCellBox, { width: size }]}>
                                 <Field s={s} label={`Adjustment for ${row.mydate}`} value={adjustments[row.mydate] ?? row[id]}
-                                  change={(value) => onAdjustmentChange(row.mydate, value)} numeric cell />
+                                  change={(value) => onAdjustmentChange(row.mydate, value)} numeric cell dense />
                               </View>
                             ) : (
-                              <Text key={id} style={[s.cell, { width: size }, id === "closingbalance" && s.emphasis]}>
+                              <Text key={id} style={[s.cell, s.statementCell, { width: size }, id === "closingbalance" && s.emphasis]}>
                                 {id === "mydate" || id === "endperiod" ? row[id] : id === "InterestRate%" ? `${row[id] ?? 0}%` : amount(row[id])}
                               </Text>
                             ))}
@@ -235,7 +244,8 @@ export default function FundWorkspace({
                       </ScrollView>
                     </View>
                   </ScrollView>
-                </> : (
+                </>
+                {!last && (
                   <View style={s.empty}>
                     <View style={s.emptyIcon}><Text style={s.navIcon}>▤</Text></View>
                     <Text style={s.emptyTitle}>Your statement starts here</Text>

@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from "react";
-import FundWorkspace from "./FundWorkspace";
+import FundWorkspace, { statementColumns } from "./FundWorkspace";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Alert, Platform } from "react-native";
@@ -454,7 +454,6 @@ const handlemanualAdjustChange = (dateKey, text) => {
   // const [selectedCol2Date, setSelectedCol2Date] = useState("");
   const [balstore, setBalstore] = useState([]);
   const [mintstore, setMintstore] = useState([]);
-  const [sfyleft] = selectedFiscalYear.split("-");
   const fdt = stdt(entriesCol2[0]);
   const mxdt = useMemo(() => maxdates(entriesCol2), [entriesCol2]);  
   const fsdt = (!fdt || fdt.length !== 10) ? fdt : fdt;
@@ -484,10 +483,13 @@ const handlemanualAdjustChange = (dateKey, text) => {
     const allFiscalYears = Array.from(yearsSet);
     setFiscalOptions(allFiscalYears);
     
-    setSelectedFiscalYear(prev =>
-        allFiscalYears.includes(prev) ? prev : allFiscalYears[0] || ""
-        
-      );  
+    const fiscalFilter = allFiscalYears.includes(selectedFiscalYear)
+      ? selectedFiscalYear
+      : myc === "SelectedYear" ? allFiscalYears[0] || "" : "";
+    if (selectedFiscalYear && !allFiscalYears.includes(selectedFiscalYear)) {
+      setSelectedFiscalYear("");
+    }
+    const [sfyleft] = fiscalFilter.split("-");
   let totals = {}; 
   let mtotals = {}; 
   const fullCcr = [];
@@ -499,7 +501,7 @@ const handlemanualAdjustChange = (dateKey, text) => {
   // let fsubTotali = 0;  // cumulative sum+interest
   const srchdtjune = (`${"01"}.${"06"}.${parseInt(sfyleft)}`);
   const srchdtjuly = (`${"01"}.${"07"}.${parseInt(sfyleft)}`);
-  const finalsrchdt = selectedFiscalYear=== fjy ? srchdtjuly:srchdtjune;
+  const finalsrchdt = fiscalFilter === fjy ? srchdtjuly:srchdtjune;
   const idxfsdt = monthsArray.indexOf(fsdt);
   const subarray = [subgrd1,subgrd2,subgrd3,subgrd4,subgrd5,subgrd6,subgrd7,subgrd8,subgrd9,subgrd10,subgrd11,
           subgrd12,subgrd13,subgrd14,subgrd15,subgrd16,subgrd17,subgrd18,subgrd19,subgrd20,subgrd21,subgrd22];
@@ -693,7 +695,7 @@ const newTree  = monthsArray
 // setMtree(
 //   newTree
 const mtree = newTree
-    .filter((row) => myc !== "SelectedYear" || joinYear(row.mydate) === selectedFiscalYear)
+    .filter((row) => !fiscalFilter || joinYear(row.mydate) === fiscalFilter)
     .map((month) => {
           const myidx = monthsArray.indexOf(finalsrchdt); 
           const widx = Number(myidx);
@@ -986,33 +988,21 @@ const generateGPFundPDF = async () => {
         : "0.00";
     };
 
-    // Map the existing Calculation Tree to PDF rows
-    const statementRows = mtree.filter((row) => row.mydate).map((row) => ({
-      startDate: row.mydate ?? "",
-      endDate: row.endperiod ?? "",
-      opening: row.openingbalance ?? 0,
-      subscription: row.Subscription ?? 0,
-      recovery: row["Installments Credit"] ?? 0,
-      adjustments: row["LS Credit"] ?? 0,
-      advance: row["LS Debit"] ?? 0,
-      interest: row.Interest ?? 0,
-      closing: row.closingbalance ?? 0,
-    }));
-
-    // Create HTML table rows
-    const tableRowsHTML = statementRows.map((row) => `
-      <tr>
-        <td class="date">${escapeHTML(row.startDate)}</td>
-        <td class="date">${escapeHTML(row.endDate)}</td>
-        <td>${formatAmount(row.opening)}</td>
-        <td>${formatAmount(row.subscription)}</td>
-        <td>${formatAmount(row.recovery)}</td>
-        <td>${formatAmount(row.adjustments)}</td>
-        <td>${formatAmount(row.advance)}</td>
-        <td>${formatAmount(row.interest)}</td>
-        <td>${formatAmount(row.closing)}</td>
-      </tr>
-    `).join("");
+    const statementRows = mtree.filter((row) => row.mydate);
+    const headerHTML = statementColumns.map(([, label]) =>
+      `<th scope="col">${escapeHTML(label)}</th>`
+    ).join("");
+    const tableRowsHTML = statementRows.map((row) => {
+      const cells = statementColumns.map(([key]) => {
+        const value = row[key];
+        if (key === "mydate" || key === "endperiod") {
+          return `<td class="date">${escapeHTML(value)}</td>`;
+        }
+        if (key === "InterestRate%") return `<td>${escapeHTML(value ?? 0)}%</td>`;
+        return `<td>${formatAmount(value)}</td>`;
+      }).join("");
+      return `<tr>${cells}</tr>`;
+    }).join("");
 
     const html = `
       <!DOCTYPE html>
@@ -1084,14 +1074,6 @@ const generateGPFundPDF = async () => {
             background: #f5f6f2;
           }
 
-          .date-col { width: 11%; }
-          .opening-col { width: 12%; }
-          .subs-col { width: 12%; }
-          .recovery-col { width: 12%; }
-          .adjust-col { width: 10%; }
-          .advance-col { width: 10%; }
-          .interest-col { width: 10%; }
-          .closing-col { width: 12%; }
         </style>
       </head>
 
@@ -1105,15 +1087,7 @@ const generateGPFundPDF = async () => {
         <table>
           <thead>
             <tr>
-              <th class="date-col">Start<br/>Date</th>
-              <th class="date-col">End<br/>Date</th>
-              <th class="opening-col">Opening<br/>Balance</th>
-              <th class="subs-col">Monthly<br/>Subscription</th>
-              <th class="recovery-col">Rec. of<br/>Temp Advance</th>
-              <th class="adjust-col">Adjustments</th>
-              <th class="advance-col">Advance</th>
-              <th class="interest-col">Interest<br/>Applied</th>
-              <th class="closing-col">Closing<br/>Balance</th>
+              ${headerHTML}
             </tr>
           </thead>
 
@@ -1200,7 +1174,7 @@ return (
     mode={myc}
     setMode={setMyc}
     fiscalOptions={fiscalOptions}
-    fiscalYear={selectedFiscalYear}
+    fiscalYear={selectedFiscalYear || (myc === "SelectedYear" ? fiscalOptions[0] || "" : "")}
     setFiscalYear={setSelectedFiscalYear}
     summaryValues={secondRowVars}
     onSummaryChange={(index, value) => setSecondRowVars((previous) =>
