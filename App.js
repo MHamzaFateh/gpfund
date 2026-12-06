@@ -1,14 +1,20 @@
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import FundWorkspace, { statementColumns } from "./FundWorkspace";
+import { File, Paths } from "expo-file-system";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
+import { readFundDraft, saveFundDraft } from "./fundDraft";
 import { Alert, Platform } from "react-native";
-import {mymonths,mysub,irate,getvalue,minusonemonth,stdt,formatDateInput,maxdates,newmnths,joinYear,getEffectiveValue,
+import {mymonths,mysub,irate,getvalue,stdt,formatDateInput,maxdates,newmnths,joinYear,getEffectiveValue,
   getDtlstIndex,myrectdt,getdvalue,datetounixdays,dotdt,dateStrToExcelSerialrev
   } from "./utils";
 // import { Balance, Filter } from "@mui/icons-material";
 
 export default function PensionApp() {
+  const [initialDraft] = useState(readFundDraft);
+  const exportPending = useRef(false);
+  const [exporting, setExporting] = useState(false);
+  const savedDraft = useRef(null);
   // ---------------- Helpers ----------------
 
   const isValidDateString = (str) => {
@@ -147,8 +153,8 @@ const dateStrToExcelSerial = (dateStr) => {
   // 1. Month (1..12) and Year (1986..2057) Columns (Length 30)-----fill(""));
   // const [monthCol, setMonthCol] = useState(Array(ROW_COUNT).fill(DEFAULT_MONTH));
   
-  const [monthCol, setMonthCol] = useState(Array(ROW_COUNT).fill(""));
-  const [yearCol, setYearCol] = useState(Array(ROW_COUNT).fill(""));
+  const [monthCol, setMonthCol] = useState(initialDraft.monthCol ?? Array(ROW_COUNT).fill(""));
+  const [yearCol, setYearCol] = useState(initialDraft.yearCol ?? Array(ROW_COUNT).fill(""));
   // const [yearCol, setYearCol] = useState(() =>
   //   Array.from({ length: ROW_COUNT }, (_, i) => String(START_YEAR + i))
   // );
@@ -181,16 +187,16 @@ const dateStrToExcelSerial = (dateStr) => {
 //     return `01.${paddedMonth}.${START_YEAR + i}`;
 //   })
 // );
-  const [entriesCol2, setEntriesCol2] = useState(Array(30).fill(""));
-  const [entriesCol3, setEntriesCol3] = useState(Array(30).fill("")); 
-  const [entriesCol4, setEntriesCol4] = useState(Array(30).fill("")); 
+  const [entriesCol2, setEntriesCol2] = useState(initialDraft.entriesCol2 ?? Array(30).fill(""));
+  const [entriesCol3, setEntriesCol3] = useState(initialDraft.entriesCol3 ?? Array(30).fill(""));
+  const [entriesCol4, setEntriesCol4] = useState(initialDraft.entriesCol4 ?? Array(30).fill(""));
 
-  const [entriesCol5, setEntriesCol5] = useState(Array(30).fill(""));
-  const [entriesCol6, setEntriesCol6] = useState(Array(30).fill("")); 
-  const [entriesCol7, setEntriesCol7] = useState(Array(30).fill(""));
-  const [entriesCol8, setEntriesCol8] = useState(Array(30).fill("")); 
-  const [entriesCol9, setEntriesCol9] = useState(Array(30).fill(""));
-  const [entriesCol10, setEntriesCol10] = useState(Array(30).fill("")); 
+  const [entriesCol5, setEntriesCol5] = useState(initialDraft.entriesCol5 ?? Array(30).fill(""));
+  const [entriesCol6, setEntriesCol6] = useState(initialDraft.entriesCol6 ?? Array(30).fill(""));
+  const [entriesCol7, setEntriesCol7] = useState(initialDraft.entriesCol7 ?? Array(30).fill(""));
+  const [entriesCol8, setEntriesCol8] = useState(initialDraft.entriesCol8 ?? Array(30).fill(""));
+  const [entriesCol9, setEntriesCol9] = useState(initialDraft.entriesCol9 ?? Array(30).fill(""));
+  const [entriesCol10, setEntriesCol10] = useState(initialDraft.entriesCol10 ?? Array(30).fill(""));
   // const [entriesCol11, setEntriesCol11] = useState(Array(30).fill(""));
   // const [entriesCol11, setEntriesCol11] = useState(() => {
   //   const initialdt = Array(ROW_COUNT).fill("");
@@ -205,11 +211,15 @@ const dateStrToExcelSerial = (dateStr) => {
   // });
   // Set the first element to the value of entriesCol2[0] or 0 if undefined---"01.07.1972"
   const [entriesCol11, setEntriesCol11] = useState(() => {
+  if (initialDraft.entriesCol11) return initialDraft.entriesCol11;
   const initialdt = Array(30).fill("");
   initialdt[0] = entriesCol2[0] || "01.07.1972" ; 
   return initialdt;
 });
+  const previousFirstDate = useRef(entriesCol2[0]);
   useEffect(() => {
+  if (previousFirstDate.current === entriesCol2[0]) return;
+  previousFirstDate.current = entriesCol2[0];
   setEntriesCol11(prev => {
     const newData = [...prev];
 
@@ -226,20 +236,20 @@ const dateStrToExcelSerial = (dateStr) => {
 }, [entriesCol2[0]]);
 
   // const [entriesCol12, setEntriesCol12] = useState(Array(11).fill(""));
-  const [myc, setMyc] = useState("Yearwise");
+  const [myc, setMyc] = useState(initialDraft.myc ?? "Yearwise");
   const [govt, setGovt] = useState("Federal");
   const [formula, setFormula] = useState("F2A");
-  const [opt, setOpt] = React.useState("Mannualsubscription");
-  const [interestapply, setInterestapply] = React.useState("Interestyes");
+  const [opt, setOpt] = React.useState(initialDraft.opt ?? "Mannualsubscription");
+  const [interestapply, setInterestapply] = React.useState(initialDraft.interestapply ?? "Interestyes");
   const [sptype, setSptype] = React.useState("super"); 
   const [tree, setTree] = useState([]); // this will store our table data
   const [mtree, setMtree] = useState([]); // this will store our table data
   const [fiscalOptions, setFiscalOptions] = useState([]);
-  const [selectedFiscalYear, setSelectedFiscalYear] = useState("");
+  const [selectedFiscalYear, setSelectedFiscalYear] = useState(initialDraft.selectedFiscalYear ?? "");
   // State to track user edits for Adjustincmt. Example: { "01.12.2002": 500 }
   // const [manualAdjustments, setManualAdjustments] = useState({});
   // const [manualAdjust, setmanualAdjust] = useState({});
-  const [manualAdjust, setmanualAdjust] = useState({});
+  const [manualAdjust, setmanualAdjust] = useState(initialDraft.manualAdjust ?? {});
 //   const [entriesCol12, setEntriesCol12] = useState(() => {
 //   const initial = Array(30).fill("");
 //   initial[0] = "1";
@@ -247,6 +257,7 @@ const dateStrToExcelSerial = (dateStr) => {
 // });
 // 2. Initialize entriesCol12[0] to 1 when "Interestyes", else 0
 const [entriesCol12, setEntriesCol12] = useState(() => {
+  if (initialDraft.entriesCol12) return initialDraft.entriesCol12;
   const initial = Array(30).fill("");
   initial[0] = interestapply === "Interestyes" ? 1 : 0;
   return initial;
@@ -258,29 +269,29 @@ const [entriesCol12, setEntriesCol12] = useState(() => {
   const [selectedCol2Date, setSelectedCol2Date] = useState("");
   // const [firstRowVars, setFirstRowVars] = useState([0,0,0,0,0,0,0,0,0,0,0,0]); 
   // Inside your component:
-  const [firstRowVars, setFirstRowVars] = useState([...scaledt]);
-  const [grd1, setGrd1] = useState(() => [...grade1]);
-  const [grd2, setGrd2] = useState(() => [...grade2]);
-  const [grd3, setGrd3] = useState(() => [...grade3]);
-  const [grd4, setGrd4] = useState(() => [...grade4]);
-  const [grd5, setGrd5] = useState(() => [...grade5]);
-  const [grd6, setGrd6] = useState(() => [...grade6]);
-  const [grd7, setGrd7] = useState(() => [...grade7]);
-  const [grd8, setGrd8] = useState(() => [...grade8]);
-  const [grd9, setGrd9] = useState(() => [...grade9]);
-  const [grd10, setGrd10] = useState(() => [...grade10]);
-  const [grd11, setGrd11] = useState(() => [...grade11]);
-  const [grd12, setGrd12] = useState(() => [...grade12]);
-  const [grd13, setGrd13] = useState(() => [...grade13]);
-  const [grd14, setGrd14] = useState(() => [...grade14]);
-  const [grd15, setGrd15] = useState(() => [...grade15]);
-  const [grd16, setGrd16] = useState(() => [...grade16]);
-  const [grd17, setGrd17] = useState(() => [...grade17]);
-  const [grd18, setGrd18] = useState(() => [...grade18]);
-  const [grd19, setGrd19] = useState(() => [...grade19]);
-  const [grd20, setGrd20] = useState(() => [...grade20]);
-  const [grd21, setGrd21] = useState(() => [...grade21]);
-  const [grd22, setGrd22] = useState(() => [...grade22]);
+  const [firstRowVars, setFirstRowVars] = useState(initialDraft.firstRowVars ?? [...scaledt]);
+  const [grd1, setGrd1] = useState(() => initialDraft.grades?.[0] ?? [...grade1]);
+  const [grd2, setGrd2] = useState(() => initialDraft.grades?.[1] ?? [...grade2]);
+  const [grd3, setGrd3] = useState(() => initialDraft.grades?.[2] ?? [...grade3]);
+  const [grd4, setGrd4] = useState(() => initialDraft.grades?.[3] ?? [...grade4]);
+  const [grd5, setGrd5] = useState(() => initialDraft.grades?.[4] ?? [...grade5]);
+  const [grd6, setGrd6] = useState(() => initialDraft.grades?.[5] ?? [...grade6]);
+  const [grd7, setGrd7] = useState(() => initialDraft.grades?.[6] ?? [...grade7]);
+  const [grd8, setGrd8] = useState(() => initialDraft.grades?.[7] ?? [...grade8]);
+  const [grd9, setGrd9] = useState(() => initialDraft.grades?.[8] ?? [...grade9]);
+  const [grd10, setGrd10] = useState(() => initialDraft.grades?.[9] ?? [...grade10]);
+  const [grd11, setGrd11] = useState(() => initialDraft.grades?.[10] ?? [...grade11]);
+  const [grd12, setGrd12] = useState(() => initialDraft.grades?.[11] ?? [...grade12]);
+  const [grd13, setGrd13] = useState(() => initialDraft.grades?.[12] ?? [...grade13]);
+  const [grd14, setGrd14] = useState(() => initialDraft.grades?.[13] ?? [...grade14]);
+  const [grd15, setGrd15] = useState(() => initialDraft.grades?.[14] ?? [...grade15]);
+  const [grd16, setGrd16] = useState(() => initialDraft.grades?.[15] ?? [...grade16]);
+  const [grd17, setGrd17] = useState(() => initialDraft.grades?.[16] ?? [...grade17]);
+  const [grd18, setGrd18] = useState(() => initialDraft.grades?.[17] ?? [...grade18]);
+  const [grd19, setGrd19] = useState(() => initialDraft.grades?.[18] ?? [...grade19]);
+  const [grd20, setGrd20] = useState(() => initialDraft.grades?.[19] ?? [...grade20]);
+  const [grd21, setGrd21] = useState(() => initialDraft.grades?.[20] ?? [...grade21]);
+  const [grd22, setGrd22] = useState(() => initialDraft.grades?.[21] ?? [...grade22]);
 // const [dtlst, setDtlst] = useState([...INITIAL_DTLST]); 
   // 2. Initialize dtlst directly from [...firstRowVars] converted to Excel serial numbers
   // const [dtlst, setDtlst] = useState(() =>
@@ -290,31 +301,33 @@ const [entriesCol12, setEntriesCol12] = useState(() => {
   () => firstRowVars.map(date => dateStrToExcelSerial(date)),
   [firstRowVars]
 );
-  const [subgrd1, setSubgrd1] = useState(() => grade1.map(Number));
-  const [subgrd2, setSubgrd2] = useState(() => grade2.map(Number));
-  const [subgrd3, setSubgrd3] = useState(() => grade3.map(Number));
-  const [subgrd4, setSubgrd4] = useState(() => grade4.map(Number));
-  const [subgrd5, setSubgrd5] = useState(() => grade5.map(Number));
-  const [subgrd6, setSubgrd6] = useState(() => grade6.map(Number));
-  const [subgrd7, setSubgrd7] = useState(() => grade7.map(Number));
-  const [subgrd8, setSubgrd8] = useState(() => grade8.map(Number));
-  const [subgrd9, setSubgrd9] = useState(() => grade9.map(Number));
-  const [subgrd10, setSubgrd10] = useState(() => grade10.map(Number));
-  const [subgrd11, setSubgrd11] = useState(() => grade11.map(Number));
-  const [subgrd12, setSubgrd12] = useState(() => grade12.map(Number));
-  const [subgrd13, setSubgrd13] = useState(() => grade13.map(Number));  
-  const [subgrd14, setSubgrd14] = useState(() => grade14.map(Number));
-  const [subgrd15, setSubgrd15] = useState(() => grade15.map(Number));
-  const [subgrd16, setSubgrd16] = useState(() => grade16.map(Number));
-  const [subgrd17, setSubgrd17] = useState(() => grade17.map(Number));
-  const [subgrd18, setSubgrd18] = useState(() => grade18.map(Number));
-  const [subgrd19, setSubgrd19] = useState(() => grade19.map(Number));
-  const [subgrd20, setSubgrd20] = useState(() => grade20.map(Number));
-  const [subgrd21, setSubgrd21] = useState(() => grade21.map(Number));
-  const [subgrd22, setSubgrd22] = useState(() => grade22.map(Number));
+  const [subgrd1, setSubgrd1] = useState(() => (initialDraft.grades?.[0] ?? grade1).map(Number));
+  const [subgrd2, setSubgrd2] = useState(() => (initialDraft.grades?.[1] ?? grade2).map(Number));
+  const [subgrd3, setSubgrd3] = useState(() => (initialDraft.grades?.[2] ?? grade3).map(Number));
+  const [subgrd4, setSubgrd4] = useState(() => (initialDraft.grades?.[3] ?? grade4).map(Number));
+  const [subgrd5, setSubgrd5] = useState(() => (initialDraft.grades?.[4] ?? grade5).map(Number));
+  const [subgrd6, setSubgrd6] = useState(() => (initialDraft.grades?.[5] ?? grade6).map(Number));
+  const [subgrd7, setSubgrd7] = useState(() => (initialDraft.grades?.[6] ?? grade7).map(Number));
+  const [subgrd8, setSubgrd8] = useState(() => (initialDraft.grades?.[7] ?? grade8).map(Number));
+  const [subgrd9, setSubgrd9] = useState(() => (initialDraft.grades?.[8] ?? grade9).map(Number));
+  const [subgrd10, setSubgrd10] = useState(() => (initialDraft.grades?.[9] ?? grade10).map(Number));
+  const [subgrd11, setSubgrd11] = useState(() => (initialDraft.grades?.[10] ?? grade11).map(Number));
+  const [subgrd12, setSubgrd12] = useState(() => (initialDraft.grades?.[11] ?? grade12).map(Number));
+  const [subgrd13, setSubgrd13] = useState(() => (initialDraft.grades?.[12] ?? grade13).map(Number));
+  const [subgrd14, setSubgrd14] = useState(() => (initialDraft.grades?.[13] ?? grade14).map(Number));
+  const [subgrd15, setSubgrd15] = useState(() => (initialDraft.grades?.[14] ?? grade15).map(Number));
+  const [subgrd16, setSubgrd16] = useState(() => (initialDraft.grades?.[15] ?? grade16).map(Number));
+  const [subgrd17, setSubgrd17] = useState(() => (initialDraft.grades?.[16] ?? grade17).map(Number));
+  const [subgrd18, setSubgrd18] = useState(() => (initialDraft.grades?.[17] ?? grade18).map(Number));
+  const [subgrd19, setSubgrd19] = useState(() => (initialDraft.grades?.[18] ?? grade19).map(Number));
+  const [subgrd20, setSubgrd20] = useState(() => (initialDraft.grades?.[19] ?? grade20).map(Number));
+  const [subgrd21, setSubgrd21] = useState(() => (initialDraft.grades?.[20] ?? grade21).map(Number));
+  const [subgrd22, setSubgrd22] = useState(() => (initialDraft.grades?.[21] ?? grade22).map(Number));
  
-  const [secondRowVars, setSecondRowVars] = useState(Array(11).fill(""));
-  const [showCol2, setShowCol2] = useState(false);
+  const [secondRowVars, setSecondRowVars] = useState(() =>
+    Array.from({ length: 11 }, (_, index) => index === 4 ? initialDraft.openingBalance ?? "" : "")
+  );
+  const [showCol2, setShowCol2] = useState(initialDraft.showCol2 ?? false);
   const [showCol3, setShowCol3] = useState(false);
   // const [dateErrors, setDateErrors] = useState({});
 //   const handleChangeCol2 = (i, value) => {
@@ -458,7 +471,6 @@ const handlemanualAdjustChange = (dateKey, text) => {
   const mxdt = useMemo(() => maxdates(entriesCol2), [entriesCol2]);  
   const fsdt = (!fdt || fdt.length !== 10) ? fdt : fdt;
   const endt = (!mxdt || mxdt.length !== 10) ? mxdt : mxdt;
-  const mnsmxdt = minusonemonth(endt);
   const fjy = joinYear(fsdt) || "1972-1973"; // fallback default
   const ofurdig = Number(fjy.slice(0, 4));
   let runningbal = 0;
@@ -628,17 +640,17 @@ const newTree  = monthsArray
         // const progVal = progstore[idxfsdt + i];   
         // balstore.push(fsubTotal);
         // const balval = balstore[idxfsdt + i];  
-        if (ymonth == 12 || month == mnsmxdt) {
-            interest =  Math.round((Number((progbal)) / 12) * intrate);            
-      } 
-      // console.log(mnsmxdt)
+        const isFinalMonth = i === monthsArray.length - 1;
+        if (ymonth === 12 || isFinalMonth) {
+          interest = Math.round((progbal / 12) * intrate);
+        }
         mint += interest;
         balint = fsubTotal +  mint;   
         // mintstore.push(mint);
         mintstore[idxfsdt + i]= mint;  
         
         
-        if (myc === "Yearwise" && monthNum !== 6 && i !== monthsArray.length - 1) return acc; 
+        if (myc === "Yearwise" && monthNum !== 6 && !isFinalMonth) return acc;
 
         // const crtdt = (new Date(month));
         // const lstday = new Date(crtdt.getFullYear(), crtdt.getMonth() + 1, 0);
@@ -673,7 +685,7 @@ const newTree  = monthsArray
             Interest: interest,
             "Progressive Balance": Number(progbal ),
             closingbalance: Number(balint + Number(openingbalance)),
-            "InterestRate%": Number(fsub) > 0 && intrate !== "" && intrate != null ? `${(Number(intrate) * 100).toFixed(3)}`: 0,//`${Number(intrate*100).toFixed(2)}%`
+            "InterestRate%": (Number(fsub) > 0 || interest !== 0) && Number.isFinite(intrate) ? (intrate * 100).toFixed(3) : 0,
             "Interest Rate":optionint,
           };
                 
@@ -958,8 +970,34 @@ const usedGrades = useMemo(() => {
   );
 }, [entriesCol3]);
 
-const generateGPFundPDF = async () => {
+const draftSnapshot = JSON.stringify({
+  monthCol, yearCol, entriesCol2, entriesCol3, entriesCol4, entriesCol5, entriesCol6,
+  entriesCol7, entriesCol8, entriesCol9, entriesCol10, entriesCol11, entriesCol12,
+  firstRowVars, manualAdjust, myc, opt, interestapply, selectedFiscalYear, showCol2,
+  openingBalance: secondRowVars[4],
+  grades: gradeRows.map((row) => row.values),
+});
+
+const persistDraft = useCallback(() => {
+  if (savedDraft.current === draftSnapshot) return;
+  saveFundDraft(draftSnapshot);
+  savedDraft.current = draftSnapshot;
+}, [draftSnapshot]);
+
+useEffect(() => {
   try {
+    persistDraft();
+  } catch (error) {
+    console.warn("Unable to save GP Fund entries:", error);
+  }
+}, [persistDraft]);
+
+const generateGPFundPDF = async () => {
+  if (exportPending.current) return;
+  exportPending.current = true;
+  setExporting(true);
+  try {
+    if (Platform.OS !== "web") persistDraft();
     if (!mtree.some((row) => row.mydate)) {
       Alert.alert("No Data", "Calculation Tree is empty.");
       return;
@@ -989,6 +1027,14 @@ const generateGPFundPDF = async () => {
     };
 
     const statementRows = mtree.filter((row) => row.mydate);
+    const lastPeriod = statementRows[statementRows.length - 1];
+    const firstPeriod = statementRows[0];
+    const totals = mtree.find((row) => row.myear === "TOTAL");
+    const viewLabel = { Yearwise: "Yearwise", Monthwise: "Monthwise", SelectedYear: "Selected year" }[myc];
+    const columnWidth = statementColumns.reduce((total, [, , width]) => total + width, 0);
+    const columnsHTML = statementColumns.map(([, , width]) =>
+      `<col style="width: ${(width / columnWidth) * 100}%">`
+    ).join("");
     const headerHTML = statementColumns.map(([, label]) =>
       `<th scope="col">${escapeHTML(label)}</th>`
     ).join("");
@@ -999,101 +1045,91 @@ const generateGPFundPDF = async () => {
           return `<td class="date">${escapeHTML(value)}</td>`;
         }
         if (key === "InterestRate%") return `<td>${escapeHTML(value ?? 0)}%</td>`;
-        return `<td>${formatAmount(value)}</td>`;
+        return `<td class="${key === "closingbalance" ? "balance" : ""}">${formatAmount(value)}</td>`;
       }).join("");
       return `<tr>${cells}</tr>`;
     }).join("");
 
     const html = `
       <!DOCTYPE html>
-      <html>
+      <html lang="en">
       <head>
-        <meta charset="UTF-8" />
+        <meta charset="UTF-8">
+        <title>GP Fund Statement</title>
         <style>
           @page {
             size: A4 landscape;
-            margin: 10mm;
+            margin: 12mm 12mm 15mm;
+            @bottom-left {
+              content: "GP Fund Statement";
+              color: #51665b;
+              font: 8pt Arial, sans-serif;
+            }
+            @bottom-right {
+              content: "Page " counter(page) " of " counter(pages);
+              color: #51665b;
+              font: 8pt Arial, sans-serif;
+            }
           }
-
+          * { box-sizing: border-box; }
           body {
-            font-family: Arial, sans-serif;
+            font: 10pt/1.4 Arial, sans-serif;
+            color: #192d25;
             margin: 0;
-            color: #111;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
           }
-
-          h2 {
-            text-align: left;
-            color: #163d2e;
-            font-size: 22px;
-            margin: 0 0 4px;
+          h2 { font-size: 23pt; line-height: 1.15; margin: 0 0 4pt; letter-spacing: -0.6pt; }
+          header { border-top: 4pt solid #245641; padding: 12pt 0 9pt; break-inside: avoid; }
+          .meta { margin: 0; color: #51665b; }
+          .meta span + span::before { content: " | "; color: #748a7c; margin: 0 5pt; }
+          .summary {
+            display: flex;
+            margin: 0 0 14pt;
+            border: 1px solid #c5d6ca;
+            border-radius: 6pt;
+            background: #f0f6f1;
+            break-inside: avoid;
           }
-
-          .subtitle {
-            color: #50635a;
-            text-align: left;
-            font-size: 10px;
-            margin-bottom: 12px;
-          }
-
-          table {
-            border-collapse: collapse;
-            width: 100%;
-            table-layout: fixed;
-            font-size: 9px;
-          }
-
-          thead {
-            display: table-header-group;
-          }
-
-          th, td {
-            border: 1px solid #d1ded4;
-            padding: 4px 3px;
-            text-align: right;
-            vertical-align: middle;
-          }
-
-          th {
-            background: #e8f1e8;
-            color: #163d2e;
-            text-align: center;
-            font-weight: bold;
-            line-height: 1.25;
-          }
-
-          tr {
-            page-break-inside: avoid;
-          }
-
-          td.date {
-            text-align: center;
-            white-space: nowrap;
-          }
-
-          tbody tr:nth-child(even) {
-            background: #f5f6f2;
-          }
-
+          .metric { flex: 1; min-width: 0; padding: 8pt 11pt; border-right: 1px solid #c5d6ca; }
+          .metric:last-child { border-right: 0; }
+          .metric dt { color: #435b4c; font-size: 8pt; font-weight: bold; }
+          .metric dd { margin: 2pt 0 0; font-size: 15pt; font-weight: bold; overflow-wrap: anywhere; }
+          .metric.closing { background: #245641; color: #fff; border-radius: 0 5pt 5pt 0; }
+          .metric.closing dt { color: #e0f1e3; }
+          h3 { font-size: 12pt; margin: 0 0 5pt; break-after: avoid; }
+          table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 9pt; font-variant-numeric: tabular-nums; }
+          thead { display: table-header-group; }
+          th, td { padding: 5pt 4pt; text-align: right; border-bottom: 1px solid #dbe5dd; overflow-wrap: anywhere; }
+          th { background: #dcece0; color: #17382a; text-align: center; line-height: 1.2; }
+          tr { break-inside: avoid; page-break-inside: avoid; }
+          td.date { text-align: center; white-space: nowrap; }
+          tbody tr:nth-child(even) { background: #f5f8f5; }
+          .balance { font-weight: bold; color: #17382a; background: #edf6ef; }
+          tbody tr:last-child td { border-bottom: 2px solid #799a85; }
         </style>
       </head>
-
       <body>
-        <h2>GP FUND STATEMENT</h2>
+        <header>
+          <h2>GP FUND STATEMENT</h2>
+          <p class="meta">
+            <span>${escapeHTML(viewLabel)}</span>
+            <span>${escapeHTML(firstPeriod.mydate)} to ${escapeHTML(lastPeriod.endperiod)}</span>
+            <span>Amounts in PKR</span>
+          </p>
+        </header>
+        <dl class="summary">
+          <div class="metric"><dt>Opening balance</dt><dd>${formatAmount(firstPeriod.openingbalance)}</dd></div>
+          <div class="metric"><dt>Subscriptions</dt><dd>${formatAmount(totals?.Subscription)}</dd></div>
+          <div class="metric"><dt>Interest</dt><dd>${formatAmount(totals?.Interest)}</dd></div>
+          <div class="metric closing"><dt>Closing balance</dt><dd>${formatAmount(lastPeriod.closingbalance)}</dd></div>
+        </dl>
 
-        <div class="subtitle">
-          ${{ Yearwise: "Yearly", Monthwise: "Monthly", SelectedYear: "Fiscal year" }[myc]} statement &middot; PKR
-        </div>
-
-        <table>
-          <thead>
-            <tr>
-              ${headerHTML}
-            </tr>
-          </thead>
-
-          <tbody>
-            ${tableRowsHTML}
-          </tbody>
+        <h3>Transaction history</h3>
+        <table aria-label="Transaction history">
+          <colgroup>${columnsHTML}</colgroup>
+          <thead><tr>${headerHTML}</tr></thead>
+          <tbody>${tableRowsHTML}</tbody>
         </table>
       </body>
       </html>
@@ -1116,29 +1152,48 @@ const generateGPFundPDF = async () => {
     }
 
     // Android / iOS: generate PDF
-    const { uri } = await Print.printToFileAsync({
+    const { uri, base64 } = await Print.printToFileAsync({
       html,
-      orientation: Print.Orientation.landscape,
+      width: 842,
+      height: 595,
+      base64: Platform.OS === "android",
     });
 
-    // Open native share/save dialog
+    let shareUri = uri;
+    if (Platform.OS === "android") {
+      // Expo Go may print into its host cache, outside the project's shareable cache.
+      if (!base64) throw new Error("The PDF renderer returned no file data.");
+      const printedName = uri.split("/").pop();
+      const pdf = new File(Paths.cache, `GP-Fund-Statement-${printedName}`);
+      await pdf.write(base64, { encoding: "base64" });
+      shareUri = pdf.uri;
+    }
+
     if (await Sharing.isAvailableAsync()) {
-      await Sharing.shareAsync(uri, {
+      await Sharing.shareAsync(shareUri, {
         mimeType: "application/pdf",
         dialogTitle: "Save GP Fund Statement",
         UTI: "com.adobe.pdf",
       });
     } else {
-      Alert.alert("PDF Created", `File location: ${uri}`);
+      Alert.alert("PDF Created", `File location: ${shareUri}`);
     }
 
   } catch (error) {
+    const message = error?.message || "";
+    if (message.includes("Another share request is being processed")) {
+      Alert.alert("Share already open", "Finish or dismiss the current share sheet before exporting again.");
+      return;
+    }
     console.error("PDF Generation Error:", error);
 
     Alert.alert(
       "PDF Error",
-      error?.message || "Unable to generate the PDF."
+      message || "Unable to generate the PDF."
     );
+  } finally {
+    exportPending.current = false;
+    setExporting(false);
   }
 };
 const entryColumns = [
@@ -1191,6 +1246,7 @@ return (
     usedGrades={usedGrades}
     onRateChange={updateGrade}
     onExport={generateGPFundPDF}
+    exporting={exporting}
   />
 );
 }

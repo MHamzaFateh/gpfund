@@ -12,7 +12,7 @@ Install dependencies with `npm install`. Use `npm run web` to open the app in a 
 - **Statement** accepts an opening balance and shows transaction history by year, month, or selected fiscal year. Enter manual adjustments in the statement table. Export the statement through the browser print dialog or the native share sheet.
 - **Rate schedule** shows the prescribed effective dates and amounts for all 22 pay grades. The grades used in the current entries appear by default.
 
-The calculator keeps entries in memory during the current session.
+The calculator saves fund entries locally and restores them when reopened.
 
 ## Verify a production bundle
 

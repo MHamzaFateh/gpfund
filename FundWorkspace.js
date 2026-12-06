@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { Platform, Pressable, SafeAreaView, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Modal, Platform, Pressable, SafeAreaView, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Picker } from "@react-native-picker/picker";
 import { StatusBar } from "expo-status-bar";
 import makeStyles from "./fundStyles";
@@ -44,16 +44,51 @@ function Field({ s, label, value, change, numeric, cell, dense, ...props }) {
   );
 }
 
-function Select({ s, label, value, change, options, inHeader = false, enabled = true }) {
+function Select({ s, label, value, change, options, inHeader = false, enabled = true, compact = false }) {
+  const [open, setOpen] = useState(false);
+  const title = options.find(([key]) => key === value)?.[1] ?? "";
+  const close = () => setOpen(false);
+
   return (
-    <View style={inHeader ? s.headerSelect : s.control}>
-      {!inHeader && <Text style={s.label}>{label}</Text>}
-      <View style={s.select}>
-        <Picker accessibilityLabel={label} selectedValue={value} onValueChange={change} enabled={enabled}
-          dropdownIconColor={s.picker.color} style={[s.picker, inHeader && s.headerPicker]}>
-          {options.map(([key, title]) => <Picker.Item key={key} value={key} label={title} color={s.picker.color} />)}
-        </Picker>
+    <View style={inHeader ? s.headerSelect : [s.control, compact && s.compactControl]}>
+      {!inHeader && <Text style={[s.label, compact && s.compactLabel]}>{label}</Text>}
+      <View style={[s.select, compact && s.compactSelect]}>
+        {Platform.OS === "web" ? (
+          <Picker accessibilityLabel={label} selectedValue={value} onValueChange={change} enabled={enabled}
+            style={[s.picker, inHeader && s.headerPicker, compact && s.compactPicker]}>
+            {options.map(([key, option]) => <option key={key} value={key} style={s.pickerOption}>{option}</option>)}
+          </Picker>
+        ) : (
+          <Pressable accessibilityRole="button" accessibilityLabel={label}
+            accessibilityState={{ disabled: !enabled, expanded: open }} accessibilityValue={{ text: title }}
+            disabled={!enabled} onPress={() => setOpen(true)}
+            style={({ pressed }) => [s.nativePicker, compact && s.nativeCompactPicker, inHeader && s.nativeHeaderPicker, pressed && s.active]}>
+            <Text style={[s.nativePickerText, inHeader && s.nativeHeaderText]}>{title}</Text>
+            <View style={s.pickerChevron} accessibilityElementsHidden importantForAccessibility="no" />
+          </Pressable>
+        )}
       </View>
+      {open && (
+        <Modal visible transparent animationType="fade" onRequestClose={close}>
+          <View style={s.pickerOverlay}>
+            <Pressable style={s.pickerBackdrop} onPress={close} accessible={false} importantForAccessibility="no" />
+            <View style={s.pickerMenu} accessibilityViewIsModal>
+              <Text accessibilityRole="header" style={s.panelTitle}>{label}</Text>
+              <ScrollView style={s.pickerOptions} keyboardShouldPersistTaps="handled">
+                {options.map(([key, option]) => (
+                  <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: key === value }}
+                    onPress={() => { close(); change(key); }}
+                    style={({ pressed }) => [s.pickerMenuRow, (key === value || pressed) && s.pickerSelectedRow]}>
+                    <Text style={s.pickerMenuText}>{option || "Clear selection"}</Text>
+                    {key === value && <Text accessibilityElementsHidden style={s.pickerMenuText}>{"\u2713"}</Text>}
+                  </Pressable>
+                ))}
+              </ScrollView>
+              <View style={s.pickerMenuFooter}><Button s={s} action={close}>Cancel</Button></View>
+            </View>
+          </View>
+        </Modal>
+      )}
     </View>
   );
 }
@@ -85,7 +120,7 @@ export default function FundWorkspace({
   entryColumns, entryCount, fullDate, setFullDate, subscriptionMode, setSubscriptionMode,
   interestMode, setInterestMode, mode, setMode, fiscalOptions, fiscalYear, setFiscalYear,
   summaryValues, onSummaryChange, statement, adjustments, onAdjustmentChange,
-  dates, onDateChange, gradeRows, usedGrades, onRateChange, onExport,
+  dates, onDateChange, gradeRows, usedGrades, onRateChange, onExport, exporting,
 }) {
   const { width } = useWindowDimensions();
   const wide = width >= 980;
@@ -175,7 +210,7 @@ export default function FundWorkspace({
                   <Text accessibilityRole="header" style={s.title}>Fund statement</Text>
                   <Text style={s.subtitle}>Review contributions, interest, and running balances.</Text>
                 </View>
-                <Button s={s} primary={Boolean(last)} disabled={!last} action={onExport}>Export PDF</Button>
+                <Button s={s} primary={Boolean(last)} disabled={!last || exporting} action={onExport}>{exporting ? "Exporting…" : "Export PDF"}</Button>
               </View>
               <View style={s.hero}>
                 <View pointerEvents="none" style={s.heroArt}>
@@ -262,16 +297,15 @@ export default function FundWorkspace({
                   <Text accessibilityRole="header" style={s.title}>Fund entries</Text>
                   <Text style={s.subtitle}>Record subscriptions, advances, recoveries, and adjustments.</Text>
                 </View>
-                <Button s={s} action={() => navigate("statement")}>Review statement  →</Button>
               </View>
               <View style={s.panel}>
                 <PanelTitle s={s}>Calculation settings</PanelTitle>
-                <View style={s.controls}>
-                  <Select s={s} label="Subscription method" value={subscriptionMode} change={setSubscriptionMode}
+                <View style={[s.controls, s.settingsControls]}>
+                  <Select s={s} compact label="Subscription method" value={subscriptionMode} change={setSubscriptionMode}
                     options={[["Mannualsubscription", "Manual amount"], ["Autosubscription", "By pay grade"]]} />
-                  <Select s={s} label="Apply interest" value={interestMode} change={setInterestMode}
+                  <Select s={s} compact label="Apply interest" value={interestMode} change={setInterestMode}
                     options={[["Interestyes", "Yes"], ["Interestno", "No"]]} />
-                  <Select s={s} label="Effective date entry" value={String(fullDate)} change={(value) => setFullDate(value === "true")}
+                  <Select s={s} compact label="Effective date entry" value={String(fullDate)} change={(value) => setFullDate(value === "true")}
                     options={[["false", "Separate month and year"], ["true", "Full date or paste"]]} />
                 </View>
               </View>
@@ -281,9 +315,7 @@ export default function FundWorkspace({
                   {groups.map((item) => <Button key={item} s={s} active={group === item} action={() => setGroup(item)}>{item}</Button>)}
                 </View>
                 <Text style={s.hint}>
-                  {fullDate && (group === groups[0] || group === "All fields")
-                    ? "Use DD.MM.YYYY. Paste a column of dates into the first relevant row."
-                    : "Use DD.MM.YYYY for dates. Scroll sideways to see all fields in a row."}
+                  {fullDate && (group === groups[0] || group === "All fields")}
                 </Text>
                 <ScrollView key={group} horizontal keyboardShouldPersistTaps="handled">
                   <View style={s.table}>
@@ -296,7 +328,7 @@ export default function FundWorkspace({
                             <Field s={s} cell label={`Row ${index + 1}, ${column.label}`} value={column.values[index]}
                               change={(value) => column.change(index, value)} numeric={column.numeric}
                               placeholder={column.placeholder ?? (column.date ? "DD.MM.YYYY" : "—")}
-                              multiline={column.paste} maxLength={column.maxLength ?? (column.date && !column.paste ? 10 : undefined)} />
+                              multiline={column.paste} numberOfLines={column.paste ? 1 : undefined} maxLength={column.maxLength ?? (column.date && !column.paste ? 10 : undefined)} />
                           </View>
                         ))}
                       </View>
