@@ -306,7 +306,7 @@ export default function FundWorkspace({
                   <Select s={s} compact label="Apply interest" value={interestMode} change={setInterestMode}
                     options={[["Interestyes", "Yes"], ["Interestno", "No"]]} />
                   <Select s={s} compact label="Effective date entry" value={String(fullDate)} change={(value) => setFullDate(value === "true")}
-                    options={[["false", "Separate month and year"], ["true", "Full date or paste"]]} />
+                    options={[["false", "Separate month and year"], ["true", "Full date"]]} />
                 </View>
               </View>
               <View style={s.panel}>
